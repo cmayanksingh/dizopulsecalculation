@@ -120,18 +120,18 @@ export default function App() {
   const [firebaseConnected, setFirebaseConnected] = useState(false);
   const [firebaseError, setFirebaseError] = useState('');
 
-  // Form: Add Earning (कमाई जोड़ें)
+  // Form: Add Earning
   const [earnAmount, setEarnAmount] = useState('');
-  const [earnSource, setEarnSource] = useState(''); // Kisse hui (e.g. Rahul, Client, Salary)
+  const [earnSource, setEarnSource] = useState(''); // Received From (e.g. Rahul, Client, Salary)
   const [earnCategory, setEarnCategory] = useState('Client');
   const [earnDate, setEarnDate] = useState(new Date().toISOString().split('T')[0]);
   const [earnNote, setEarnNote] = useState('');
   const [earnLoading, setEarnLoading] = useState(false);
   const [earnError, setEarnError] = useState('');
 
-  // Form: Add Expense (खर्च जोड़ें)
+  // Form: Add Expense
   const [expAmount, setExpAmount] = useState('');
-  const [expSpentOn, setExpSpentOn] = useState(''); // Kahan kharcha hua (e.g. Room rent, Petrol, Food)
+  const [expSpentOn, setExpSpentOn] = useState(''); // Spent On (e.g. Room rent, Petrol, Food)
   const [expCategory, setExpCategory] = useState('Food');
   const [expDate, setExpDate] = useState(new Date().toISOString().split('T')[0]);
   const [expNote, setExpNote] = useState('');
@@ -372,7 +372,7 @@ export default function App() {
   // ACTIONS: ADD EARNING, ADD EXPENSE, DELETE
   // =========================================================================
 
-  // Add Earning (कमाई जोड़ें)
+  // Add Earning
   const handleAddEarning = async (e) => {
     e.preventDefault();
     setEarnError('');
@@ -383,7 +383,7 @@ export default function App() {
       return;
     }
     if (!earnSource.trim()) {
-      setEarnError('Please enter who paid you (Kisse hui - Name/Source)');
+      setEarnError('Please enter who paid you (Name / Source)');
       return;
     }
 
@@ -422,7 +422,7 @@ export default function App() {
     }
   };
 
-  // Add Expense (खर्च जोड़ें)
+  // Add Expense
   const handleAddExpense = async (e) => {
     e.preventDefault();
     setExpError('');
@@ -433,7 +433,7 @@ export default function App() {
       return;
     }
     if (!expSpentOn.trim()) {
-      setExpError('Please enter what you spent on (Kahan kharcha hua)');
+      setExpError('Please enter what you spent on (Purpose / Item)');
       return;
     }
 
@@ -557,7 +557,7 @@ export default function App() {
         }
       });
 
-      // 3. Detailed Earnings Table ("किस्से कितनी कमाई हुई")
+      // 3. Detailed Earnings Table ("Itemized Earnings")
       let nextY = doc.lastAutoTable.finalY + 8;
       if (nextY > 230) {
         doc.addPage();
@@ -567,7 +567,7 @@ export default function App() {
       doc.setFontSize(12);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(15, 23, 42);
-      doc.text(`2. Earnings Ledger - Kisse Kitni Hui (${tEarns.length} Entries)`, 14, nextY);
+      doc.text(`2. Itemized Earnings Ledger (${tEarns.length} Entries)`, 14, nextY);
 
       const earnRows = tEarns.map(e => [
         e.date || '-',
@@ -585,7 +585,7 @@ export default function App() {
 
       doc.autoTable({
         startY: nextY + 4,
-        head: [['Date', 'Received From (Kisse Hui)', 'Category', 'Note / Details', 'Amount (+INR)']],
+        head: [['Date', 'Received From (Source)', 'Category', 'Note / Details', 'Amount (+INR)']],
         body: earnRows,
         theme: 'striped',
         headStyles: { fillColor: [5, 150, 105], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8.5 },
@@ -597,7 +597,7 @@ export default function App() {
         }
       });
 
-      // 4. Detailed Expenses Table ("कहाँ कितना खर्च हुआ")
+      // 4. Detailed Expenses Table ("Itemized Expenses")
       nextY = doc.lastAutoTable.finalY + 8;
       if (nextY > 230) {
         doc.addPage();
@@ -607,7 +607,7 @@ export default function App() {
       doc.setFontSize(12);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(15, 23, 42);
-      doc.text(`3. Expenses Ledger - Kahan Kitna Kharcha Hua (${tExps.length} Entries)`, 14, nextY);
+      doc.text(`3. Itemized Expenses Ledger (${tExps.length} Entries)`, 14, nextY);
 
       const expRows = tExps.map(x => [
         x.date || '-',
@@ -625,7 +625,7 @@ export default function App() {
 
       doc.autoTable({
         startY: nextY + 4,
-        head: [['Date', 'Spent On (Kahan Hua)', 'Category', 'Note / Details', 'Amount (-INR)']],
+        head: [['Date', 'Spent On (Purpose)', 'Category', 'Note / Details', 'Amount (-INR)']],
         body: expRows,
         theme: 'striped',
         headStyles: { fillColor: [225, 29, 72], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8.5 },
@@ -942,7 +942,7 @@ export default function App() {
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                दैनिक कमाई और खर्च का निजी हिसाब-किताब • <strong className="font-mono text-slate-700 dark:text-slate-300">dizo-calculation</strong>
+                Daily Income &amp; Expense Personal Finance Ledger • <strong className="font-mono text-slate-700 dark:text-slate-300">dizo-calculation</strong>
               </p>
             </div>
           </div>
@@ -1059,7 +1059,7 @@ export default function App() {
           <div className="p-5 rounded-3xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-extrabold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider block">
-                Total Earnings (कुल कमाई)
+                Total Earnings
               </span>
               <div className="p-1.5 rounded-xl bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300">
                 <ArrowUpRight className="w-4 h-4" />
@@ -1077,7 +1077,7 @@ export default function App() {
           <div className="p-5 rounded-3xl bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/60 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-extrabold text-rose-800 dark:text-rose-300 uppercase tracking-wider block">
-                Total Expenses (कुल खर्च)
+                Total Expenses
               </span>
               <div className="p-1.5 rounded-xl bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300">
                 <ArrowDownRight className="w-4 h-4" />
@@ -1099,7 +1099,7 @@ export default function App() {
           }`}>
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-black uppercase tracking-wider text-emerald-100 block">
-                Net Balance / Savings (बचत)
+                Net Balance / Savings
               </span>
               <Wallet className="w-4 h-4 text-emerald-100" />
             </div>
@@ -1131,7 +1131,7 @@ export default function App() {
         {/* 2. TWO INPUT FORMS: 🟢 ADD EARNING & 🔴 ADD EXPENSE */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
-          {/* LEFT: 🟢 Add Daily Earning (कमाई जोड़ें - किस्से कितनी हुई) */}
+          {/* LEFT: 🟢 Add Daily Earning */}
           <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
@@ -1140,10 +1140,10 @@ export default function App() {
                 </div>
                 <div>
                   <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-                    Add Earning (कमाई जोड़ें)
+                    Add Earning
                   </h2>
                   <p className="text-xs text-slate-400">
-                    किस्से कितनी कमाई हुई (Record income received)
+                    Who paid you &amp; how much (Record income received)
                   </p>
                 </div>
               </div>
@@ -1179,7 +1179,7 @@ export default function App() {
 
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
-                    Date (तारीख) *
+                    Date *
                   </label>
                   <input
                     type="date"
@@ -1191,15 +1191,15 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Kisse Hui (Source / Client / Person) */}
+              {/* Received From (Source / Client / Person) */}
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
-                  Kisse Hui? (कहाँ से / किससे मिली) *
+                  Received From (Source / Client) *
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Rahul, Client XYZ, Salary, Shop, Mayank..."
+                  placeholder="e.g. Rahul, Client XYZ, Salary, Project, Mayank..."
                   value={earnSource}
                   onChange={(e) => setEarnSource(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-semibold focus:ring-2 focus:ring-emerald-500 outline-none"
@@ -1210,26 +1210,26 @@ export default function App() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
-                    Category (श्रेणी)
+                    Category
                   </label>
                   <select
                     value={earnCategory}
                     onChange={(e) => setEarnCategory(e.target.value)}
                     className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-semibold focus:ring-2 focus:ring-emerald-500 outline-none cursor-pointer"
                   >
-                    <option value="Client">Client / काम</option>
-                    <option value="Salary">Salary / वेतन</option>
+                    <option value="Client">Client</option>
+                    <option value="Salary">Salary</option>
                     <option value="Freelance">Freelancing</option>
-                    <option value="Business">Business / बिक्री</option>
-                    <option value="Friend">Friend / व्यक्ति</option>
-                    <option value="Gift">Gift / उपहार</option>
-                    <option value="Other">Other / अन्य</option>
+                    <option value="Business">Business</option>
+                    <option value="Friend">Friend</option>
+                    <option value="Gift">Gift</option>
+                    <option value="Other">Other</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
-                    Note / विवरण (Optional)
+                    Note / Description (Optional)
                   </label>
                   <input
                     type="text"
@@ -1247,12 +1247,12 @@ export default function App() {
                 className="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-md shadow-emerald-600/20 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 <PlusCircle className="w-4 h-4" />
-                <span>{earnLoading ? 'Saving Earning...' : '+ Save Earning (+ कमाई जोड़ें)'}</span>
+                <span>{earnLoading ? 'Saving Earning...' : '+ Save Earning'}</span>
               </button>
             </form>
           </div>
 
-          {/* RIGHT: 🔴 Add Daily Expense (खर्च जोड़ें - कहाँ कितना खर्च हुआ) */}
+          {/* RIGHT: 🔴 Add Daily Expense */}
           <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
@@ -1261,10 +1261,10 @@ export default function App() {
                 </div>
                 <div>
                   <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-                    Add Expense (खर्च जोड़ें)
+                    Add Expense
                   </h2>
                   <p className="text-xs text-slate-400">
-                    कहाँ कितना खर्च हुआ (Record money spent)
+                    Where was it spent &amp; purpose (Record money spent)
                   </p>
                 </div>
               </div>
@@ -1300,7 +1300,7 @@ export default function App() {
 
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
-                    Date (तारीख) *
+                    Date *
                   </label>
                   <input
                     type="date"
@@ -1312,10 +1312,10 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Kahan Hua (Spent On / Item Name) */}
+              {/* Spent On (Purpose / Item Name) */}
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
-                  Kahan Kharcha Hua? (कहाँ खर्च हुआ) *
+                  Spent On (Purpose / Item) *
                 </label>
                 <input
                   type="text"
@@ -1331,27 +1331,27 @@ export default function App() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
-                    Category (श्रेणी)
+                    Category
                   </label>
                   <select
                     value={expCategory}
                     onChange={(e) => setExpCategory(e.target.value)}
                     className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-semibold focus:ring-2 focus:ring-rose-500 outline-none cursor-pointer"
                   >
-                    <option value="Food">Food / खाना-राशन</option>
-                    <option value="Rent">Rent / किराया</option>
-                    <option value="Travel">Travel / पेट्रोल</option>
-                    <option value="Bills">Bills / रिचार्ज</option>
-                    <option value="Shopping">Shopping / सामान</option>
-                    <option value="Medical">Medical / दवाई</option>
-                    <option value="Personal">Personal / निजी</option>
-                    <option value="Other">Other / अन्य</option>
+                    <option value="Food">Food &amp; Groceries</option>
+                    <option value="Rent">Rent</option>
+                    <option value="Travel">Travel &amp; Fuel</option>
+                    <option value="Bills">Bills &amp; Utilities</option>
+                    <option value="Shopping">Shopping</option>
+                    <option value="Medical">Medical &amp; Healthcare</option>
+                    <option value="Personal">Personal</option>
+                    <option value="Other">Other</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
-                    Note / विवरण (Optional)
+                    Note / Description (Optional)
                   </label>
                   <input
                     type="text"
@@ -1369,7 +1369,7 @@ export default function App() {
                 className="w-full py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-sm shadow-md shadow-rose-600/20 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 <PlusCircle className="w-4 h-4" />
-                <span>{expLoading ? 'Saving Expense...' : '- Save Expense (- खर्च जोड़ें)'}</span>
+                <span>{expLoading ? 'Saving Expense...' : '- Save Expense'}</span>
               </button>
             </form>
           </div>
@@ -1387,7 +1387,7 @@ export default function App() {
             }`}
           >
             <Calendar className="w-4 h-4" />
-            <span>📅 Day-Wise Breakdown (दैनिक हिसाब)</span>
+            <span>📅 Day-Wise Breakdown</span>
             <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-200/50 dark:bg-slate-800">
               {calculations.dailyLedger.length} Days
             </span>
@@ -1402,7 +1402,7 @@ export default function App() {
             }`}
           >
             <ArrowUpRight className="w-4 h-4" />
-            <span>All Earnings (कमाई)</span>
+            <span>All Earnings</span>
             <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
               {calculations.filteredEarnings.length}
             </span>
@@ -1417,7 +1417,7 @@ export default function App() {
             }`}
           >
             <ArrowDownRight className="w-4 h-4" />
-            <span>All Expenses (खर्च)</span>
+            <span>All Expenses</span>
             <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">
               {calculations.filteredExpenses.length}
             </span>
@@ -1430,7 +1430,7 @@ export default function App() {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                  Day-Wise Calculation (किस दिन कितनी कमाई &amp; कहाँ कितना खर्च)
+                  Day-Wise Ledger Breakdown
                 </h3>
                 <p className="text-xs text-slate-400">
                   Every day's individual earnings and spending breakdown
@@ -1503,7 +1503,7 @@ export default function App() {
                       {/* Earnings on this day */}
                       <div className="space-y-2">
                         <div className="flex items-center justify-between text-xs font-bold text-emerald-700 dark:text-emerald-400">
-                          <span>🟢 Earnings (किस्से कितनी कमाई हुई)</span>
+                          <span>🟢 Earnings (Received From)</span>
                           <span className="text-[10px] font-mono">{day.earnings.length} Items</span>
                         </div>
 
@@ -1560,7 +1560,7 @@ export default function App() {
                       {/* Expenses on this day */}
                       <div className="space-y-2">
                         <div className="flex items-center justify-between text-xs font-bold text-rose-700 dark:text-rose-400">
-                          <span>🔴 Expenses (कहाँ कितना खर्च हुआ)</span>
+                          <span>🔴 Expenses (Spent On)</span>
                           <span className="text-[10px] font-mono">{day.expenses.length} Items</span>
                         </div>
 
@@ -1628,7 +1628,7 @@ export default function App() {
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
                 <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                  Earnings Records (किस्से कितनी कमाई हुई)
+                  Earnings Records
                 </h3>
                 <p className="text-xs text-slate-400">
                   Full itemized list of all income for {formatMonthYear(selectedMonth)}
@@ -1644,7 +1644,7 @@ export default function App() {
                 <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-400 uppercase font-bold text-[10px] tracking-wider border-b border-slate-200/80 dark:border-slate-800">
                   <tr>
                     <th className="py-3 px-3">Date</th>
-                    <th className="py-3 px-3">Received From (Kisse Hui)</th>
+                    <th className="py-3 px-3">Received From (Source)</th>
                     <th className="py-3 px-3">Category</th>
                     <th className="py-3 px-3">Note / Details</th>
                     <th className="py-3 px-3 text-right">Amount</th>
@@ -1701,7 +1701,7 @@ export default function App() {
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
                 <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                  Expenses Records (कहाँ कितना खर्च हुआ)
+                  Expenses Records
                 </h3>
                 <p className="text-xs text-slate-400">
                   Full itemized list of all spending for {formatMonthYear(selectedMonth)}
@@ -1717,7 +1717,7 @@ export default function App() {
                 <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-400 uppercase font-bold text-[10px] tracking-wider border-b border-slate-200/80 dark:border-slate-800">
                   <tr>
                     <th className="py-3 px-3">Date</th>
-                    <th className="py-3 px-3">Spent On (Kahan Hua)</th>
+                    <th className="py-3 px-3">Spent On (Purpose)</th>
                     <th className="py-3 px-3">Category</th>
                     <th className="py-3 px-3">Note / Details</th>
                     <th className="py-3 px-3 text-right">Amount</th>
@@ -1773,7 +1773,7 @@ export default function App() {
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                Monthly Performance History (मासिक विवरण)
+                Monthly Performance History
               </h3>
               <p className="text-xs text-slate-400">
                 Click any month to inspect its day-wise entries
@@ -2080,8 +2080,8 @@ export default function App() {
                 </div>
                 <ul className="list-disc pl-5 space-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                   <li>Total Earnings, Expenses, Net Savings, &amp; Savings Rate</li>
-                  <li>Earnings Ledger: Date, Kisse Hui, Category, Note, &amp; Amount</li>
-                  <li>Expenses Ledger: Date, Kahan Kharcha Hua, Category, Note, &amp; Amount</li>
+                  <li>Earnings Ledger: Date, Received From, Category, Note, &amp; Amount</li>
+                  <li>Expenses Ledger: Date, Spent On, Category, Note, &amp; Amount</li>
                 </ul>
               </div>
 
