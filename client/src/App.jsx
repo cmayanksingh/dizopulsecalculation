@@ -6,33 +6,29 @@ import {
   Sun, 
   Moon, 
   Download, 
+  RotateCcw, 
+  Building2, 
   Wallet, 
   TrendingUp, 
   TrendingDown, 
   Receipt, 
-  Calendar, 
-  Cloud, 
-  CheckCircle2, 
-  AlertTriangle, 
-  Lock, 
-  Unlock, 
-  Key, 
-  Eye, 
-  EyeOff, 
-  ShieldCheck, 
-  LogOut, 
-  FileText,
-  ArrowUpRight,
-  ArrowDownRight,
-  User,
-  Tag,
-  DollarSign,
-  Sparkles,
-  PieChart,
-  ChevronDown,
-  ChevronUp,
-  Minus
+  ShoppingBag, 
+  Layers,
+  Calendar,
+  Cloud,
+  CheckCircle2,
+  AlertTriangle,
+  ExternalLink,
+  Lock,
+  Unlock,
+  Key,
+  Eye,
+  EyeOff,
+  ShieldCheck,
+  LogOut,
+  FileText
 } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 
@@ -45,6 +41,8 @@ import {
   doc, 
   onSnapshot, 
   serverTimestamp,
+  writeBatch,
+  getDocs,
   setDoc
 } from 'firebase/firestore';
 
@@ -62,7 +60,7 @@ function formatINR(val, options = {}) {
   return `${isNegative ? '- ' : ''}₹${formatted}`;
 }
 
-// PDF Currency Formatter
+// PDF Currency Formatter (Uses 'Rs.' so standard PDF fonts never corrupt or show '?')
 function formatPDFINR(val) {
   const num = parseFloat(val);
   if (isNaN(num)) return 'Rs. 0.00';
@@ -77,30 +75,11 @@ function formatPDFINR(val) {
 
 // Format Month-Year string ('2026-11' -> 'November 2026')
 function formatMonthYear(mStr) {
-  if (!mStr || mStr === 'all') return 'All Months (Lifetime Total)';
+  if (!mStr || mStr === 'all') return 'All Months (Lifetime)';
   const [y, m] = mStr.split('-');
   if (!y || !m) return mStr;
   const d = new Date(parseInt(y), parseInt(m) - 1, 1);
   return d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
-}
-
-// Format Day Date ('2026-11-30' -> 'Today (30 Nov 2026, Mon)')
-function formatDayDate(dateStr) {
-  if (!dateStr) return '';
-  const todayStr = new Date().toISOString().split('T')[0];
-  const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
-
-  const [y, m, d] = dateStr.split('-');
-  const dt = new Date(parseInt(y), parseInt(m) - 1, parseInt(d));
-  const weekday = dt.toLocaleDateString('en-IN', { weekday: 'short' });
-  const dayMonth = dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-
-  if (dateStr === todayStr) {
-    return `Today • ${dayMonth} (${weekday})`;
-  } else if (dateStr === yesterday) {
-    return `Yesterday • ${dayMonth} (${weekday})`;
-  }
-  return `${dayMonth} (${weekday})`;
 }
 
 export default function App() {
@@ -114,41 +93,35 @@ export default function App() {
   const currentMonthStr = new Date().toISOString().slice(0, 7);
   const [selectedMonth, setSelectedMonth] = useState(currentMonthStr);
 
-  // Active View Tab: 'daily' (Day-wise Breakdown) | 'earnings' (All Earnings) | 'expenses' (All Expenses)
-  const [activeTab, setActiveTab] = useState('daily');
-
   // Live Firebase Data states
-  const [earnings, setEarnings] = useState([]);
+  const [products, setProducts] = useState([]);
   const [expenses, setExpenses] = useState([]);
   const [firebaseConnected, setFirebaseConnected] = useState(false);
   const [firebaseError, setFirebaseError] = useState('');
 
-  // Form: Add Earning
-  const [earnAmount, setEarnAmount] = useState('');
-  const [earnSource, setEarnSource] = useState(''); // Received From (e.g. Rahul, Client, Salary)
-  const [earnCategory, setEarnCategory] = useState('Client');
-  const [earnDate, setEarnDate] = useState(new Date().toISOString().split('T')[0]);
-  const [earnNote, setEarnNote] = useState('');
-  const [earnLoading, setEarnLoading] = useState(false);
-  const [earnError, setEarnError] = useState('');
+  // Form: Product Entry
+  const [prodName, setProdName] = useState('');
+  const [sellPrice, setSellPrice] = useState('');
+  const [costPrice, setCostPrice] = useState('');
+  const [quantity, setQuantity] = useState('1');
+  const [prodBank, setProdBank] = useState('Main Bank');
+  const [prodDate, setProdDate] = useState(new Date().toISOString().split('T')[0]);
+  const [prodLoading, setProdLoading] = useState(false);
+  const [prodError, setProdError] = useState('');
 
-  // Form: Add Expense
+  // Form: Extra Expenses
+  const [expName, setExpName] = useState('');
   const [expAmount, setExpAmount] = useState('');
-  const [expSpentOn, setExpSpentOn] = useState(''); // Spent On (e.g. Room rent, Petrol, Food)
-  const [expCategory, setExpCategory] = useState('Food');
+  const [expBank, setExpBank] = useState('Main Bank');
   const [expDate, setExpDate] = useState(new Date().toISOString().split('T')[0]);
-  const [expNote, setExpNote] = useState('');
   const [expLoading, setExpLoading] = useState(false);
   const [expError, setExpError] = useState('');
 
   // Notifications
   const [message, setMessage] = useState('');
 
-  // Toggle Forms to reduce scrolling
-  const [showForms, setShowForms] = useState(false);
-
-  // Delete Confirmation Modal (Direct confirm, NO password required)
-  const [deleteConfirmItem, setDeleteConfirmItem] = useState(null); // { type, id, name, detail }
+  // Confirmation for Delete actions (Delete Product / Delete Expense) - Direct Confirm, No Password
+  const [deleteConfirmItem, setDeleteConfirmItem] = useState(null); // { type: 'DELETE_PRODUCT' | 'DELETE_EXPENSE', id: string, name: string, detail?: string }
   const [deleteLoading, setDeleteLoading] = useState(false);
 
   // Download PDF Modal State
@@ -170,9 +143,9 @@ export default function App() {
   const [loginError, setLoginError] = useState('');
   const [isShaking, setIsShaking] = useState(false);
 
-  // Master Password (default 'dizo2026', synced with Firebase Cloud doc 'system/auth')
+  // Master Password (default '1234', synced with Firebase Cloud doc 'system/auth')
   const [masterPassword, setMasterPassword] = useState(() => {
-    return localStorage.getItem('apex_master_password') || 'dizo2026';
+    return localStorage.getItem('apex_master_password') || '1234';
   });
 
   // Change Password Modal State
@@ -211,8 +184,10 @@ export default function App() {
             setActiveSessionVersion(cloudSession);
 
             const localSession = localStorage.getItem('apex_session_version') || sessionStorage.getItem('apex_session_version');
-            const isUnlocked = localStorage.getItem('apex_auth_unlocked') === 'true' || sessionStorage.getItem('apex_auth_unlocked') === 'true';
 
+            // If user had unlocked earlier, but their session version doesn't match the active cloud session:
+            // Immediate real-time force logout across all devices!
+            const isUnlocked = localStorage.getItem('apex_auth_unlocked') === 'true' || sessionStorage.getItem('apex_auth_unlocked') === 'true';
             if (isUnlocked && (!localSession || String(localSession) !== cloudSession)) {
               console.warn('Session invalidated by admin, forcing logout on this device.');
               setIsAuthenticated(false);
@@ -225,7 +200,7 @@ export default function App() {
           }
         }
       }, (err) => {
-        // Silently continue
+        // Silently continue if rules/network not ready
       });
       return () => unsubscribeAuth();
     } catch (e) {
@@ -234,37 +209,38 @@ export default function App() {
   }, []);
 
   // =========================================================================
-  // REAL-TIME FIRESTORE LISTENERS FOR PERSONAL EARNINGS & EXPENSES
+  // REAL-TIME FIREBASE FIRESTORE LISTENERS
   // =========================================================================
   useEffect(() => {
-    let unsubscribeEarnings = () => {};
+    let unsubscribeProducts = () => {};
     let unsubscribeExpenses = () => {};
 
     try {
-      // 1. Listen to 'personal_earnings' collection
-      const earnsCol = collection(db, 'personal_earnings');
-      unsubscribeEarnings = onSnapshot(earnsCol, (snapshot) => {
+      // 1. Listen to 'products' collection in Firestore
+      const prodsCol = collection(db, 'products');
+      unsubscribeProducts = onSnapshot(prodsCol, (snapshot) => {
         const list = snapshot.docs.map(doc => ({
           id: doc.id,
           ...doc.data()
         }));
-        list.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
-        setEarnings(list);
+        // Sort descending by date and creation
+        list.sort((a, b) => (b.entry_date || '').localeCompare(a.entry_date || '') || (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+        setProducts(list);
         setFirebaseConnected(true);
         setFirebaseError('');
       }, (err) => {
-        console.error('Firestore Earnings Error:', err);
+        console.error('Firestore Products Error:', err);
         setFirebaseError(err.message);
       });
 
-      // 2. Listen to 'personal_expenses' collection
-      const expsCol = collection(db, 'personal_expenses');
+      // 2. Listen to 'expenses' collection in Firestore
+      const expsCol = collection(db, 'expenses');
       unsubscribeExpenses = onSnapshot(expsCol, (snapshot) => {
         const list = snapshot.docs.map(doc => ({
           id: doc.id,
           ...doc.data()
         }));
-        list.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+        list.sort((a, b) => (b.expense_date || '').localeCompare(a.expense_date || '') || (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
         setExpenses(list);
         setFirebaseConnected(true);
       }, (err) => {
@@ -277,190 +253,234 @@ export default function App() {
     }
 
     return () => {
-      unsubscribeEarnings();
+      unsubscribeProducts();
       unsubscribeExpenses();
     };
   }, []);
 
   // =========================================================================
-  // FINANCIAL CALCULATIONS (DAY-WISE & MONTH-WISE LEDGER)
+  // AUTOMATIC REAL-TIME FINANCIAL CALCULATIONS
   // =========================================================================
   const calculations = useMemo(() => {
     // 1. Lifetime Totals
-    const lifetimeEarnings = earnings.reduce((sum, e) => sum + (parseFloat(e.amount) || 0), 0);
-    const lifetimeExpenses = expenses.reduce((sum, x) => sum + (parseFloat(x.amount) || 0), 0);
-    const lifetimeNet = lifetimeEarnings - lifetimeExpenses;
+    const totalSales = products.reduce((acc, p) => acc + (parseFloat(p.total_sales) || 0), 0);
+    const totalCost = products.reduce((acc, p) => acc + (parseFloat(p.total_cost) || 0), 0);
+    const totalProfit = products.reduce((acc, p) => acc + (parseFloat(p.total_profit) || 0), 0);
+    const extraExpenses = expenses.reduce((acc, e) => acc + (parseFloat(e.amount) || 0), 0);
+    const finalProfit = totalProfit - extraExpenses;
 
-    // 2. Extract available active months
+    // 2. Lifetime Total Bank Totals (Total Profit is added to Bank, expenses deducted)
+    const totalBankIn = totalProfit;
+    const totalBankOut = extraExpenses;
+    const totalBankBalance = totalBankIn - totalBankOut;
+
+    // 3. Extract all unique active months
     const monthsSet = new Set();
     monthsSet.add(currentMonthStr);
-    earnings.forEach(e => { if (e.date) monthsSet.add(e.date.slice(0, 7)); });
-    expenses.forEach(x => { if (x.date) monthsSet.add(x.date.slice(0, 7)); });
+    products.forEach(p => { if (p.entry_date) monthsSet.add(p.entry_date.slice(0, 7)); });
+    expenses.forEach(e => { if (e.expense_date) monthsSet.add(e.expense_date.slice(0, 7)); });
     const availableMonths = Array.from(monthsSet).sort().reverse();
 
-    // 3. Filtered data for selected month
-    const isAll = selectedMonth === 'all';
-    const filteredEarnings = isAll 
-      ? earnings 
-      : earnings.filter(e => e.date && e.date.startsWith(selectedMonth));
-    const filteredExpenses = isAll 
-      ? expenses 
-      : expenses.filter(x => x.date && x.date.startsWith(selectedMonth));
-
-    const totalPeriodEarnings = filteredEarnings.reduce((sum, e) => sum + (parseFloat(e.amount) || 0), 0);
-    const totalPeriodExpenses = filteredExpenses.reduce((sum, x) => sum + (parseFloat(x.amount) || 0), 0);
-    const netPeriodSavings = totalPeriodEarnings - totalPeriodExpenses;
-    const periodSavingsRate = totalPeriodEarnings > 0 
-      ? ((netPeriodSavings / totalPeriodEarnings) * 100).toFixed(1) + '%' 
-      : '0.0%';
-
-    // 4. DAY-WISE BREAKDOWN (Kis din kitni earning hui, kisse hui, aur kahan kitna kharcha hua)
-    const datesSet = new Set();
-    filteredEarnings.forEach(e => { if (e.date) datesSet.add(e.date); });
-    filteredExpenses.forEach(x => { if (x.date) datesSet.add(x.date); });
-    const activeDates = Array.from(datesSet).sort().reverse();
-
-    const dailyLedger = activeDates.map(dateStr => {
-      const dayEarnings = filteredEarnings.filter(e => e.date === dateStr);
-      const dayExpenses = filteredExpenses.filter(x => x.date === dateStr);
-
-      const dayEarnTotal = dayEarnings.reduce((sum, e) => sum + (parseFloat(e.amount) || 0), 0);
-      const dayExpTotal = dayExpenses.reduce((sum, x) => sum + (parseFloat(x.amount) || 0), 0);
-      const dayNet = dayEarnTotal - dayExpTotal;
-
-      return {
-        date: dateStr,
-        dayEarnTotal,
-        dayExpTotal,
-        dayNet,
-        earnings: dayEarnings,
-        expenses: dayExpenses
-      };
-    });
-
-    // 5. Monthly Breakdown Summary for History Table
+    // 4. Monthly Breakdown List for all active months
     const allMonthsBreakdown = availableMonths.map(mStr => {
-      const mEarns = earnings.filter(e => e.date && e.date.startsWith(mStr));
-      const mExps = expenses.filter(x => x.date && x.date.startsWith(mStr));
+      const mProds = products.filter(p => p.entry_date && p.entry_date.startsWith(mStr));
+      const mExps = expenses.filter(e => e.expense_date && e.expense_date.startsWith(mStr));
 
-      const mEarnTotal = mEarns.reduce((sum, e) => sum + (parseFloat(e.amount) || 0), 0);
-      const mExpTotal = mExps.reduce((sum, x) => sum + (parseFloat(x.amount) || 0), 0);
-      const mNet = mEarnTotal - mExpTotal;
+      const mSales = mProds.reduce((acc, p) => acc + (parseFloat(p.total_sales) || 0), 0);
+      const mCost = mProds.reduce((acc, p) => acc + (parseFloat(p.total_cost) || 0), 0);
+      const mProfit = mProds.reduce((acc, p) => acc + (parseFloat(p.total_profit) || 0), 0);
+      const mExtraExps = mExps.reduce((acc, e) => acc + (parseFloat(e.amount) || 0), 0);
+      const mFinalProfit = mProfit - mExtraExps;
+
+      // Only Profit added to Bank in monthly records
+      const bRec = mProfit;
+      const bSp = mExtraExps;
 
       return {
         month: mStr,
-        earningsTotal: mEarnTotal,
-        expensesTotal: mExpTotal,
-        netSavings: mNet,
-        earnCount: mEarns.length,
-        expCount: mExps.length
+        totalSales: mSales,
+        totalCost: mCost,
+        totalProfit: mProfit,
+        extraExpenses: mExtraExps,
+        finalProfit: mFinalProfit,
+        bank: {
+          moneyReceived: bRec,
+          moneySpent: bSp,
+          monthlyNet: bRec - bSp,
+          currentBalance: totalBankBalance
+        }
       };
     });
 
+    // 5. Active View Metrics (either selected month or lifetime)
+    let activeMetrics = null;
+    if (selectedMonth && selectedMonth !== 'all') {
+      const match = allMonthsBreakdown.find(b => b.month === selectedMonth);
+      if (match) {
+        activeMetrics = match;
+      } else {
+        activeMetrics = {
+          month: selectedMonth,
+          totalSales: 0,
+          totalCost: 0,
+          totalProfit: 0,
+          extraExpenses: 0,
+          finalProfit: 0,
+          bank: { moneyReceived: 0, moneySpent: 0, monthlyNet: 0, currentBalance: totalBankBalance }
+        };
+      }
+    } else {
+      activeMetrics = {
+        month: 'all',
+        totalSales,
+        totalCost,
+        totalProfit,
+        extraExpenses,
+        finalProfit,
+        bank: {
+          moneyReceived: totalBankIn,
+          moneySpent: totalBankOut,
+          monthlyNet: totalBankBalance,
+          currentBalance: totalBankBalance
+        }
+      };
+    }
+
+    // Filtered lists for current view
+    const filteredProducts = selectedMonth && selectedMonth !== 'all'
+      ? products.filter(p => p.entry_date && p.entry_date.startsWith(selectedMonth))
+      : products;
+
+    const filteredExpenses = selectedMonth && selectedMonth !== 'all'
+      ? expenses.filter(e => e.expense_date && e.expense_date.startsWith(selectedMonth))
+      : expenses;
+
     return {
-      lifetimeEarnings,
-      lifetimeExpenses,
-      lifetimeNet,
+      totalSales,
+      totalCost,
+      totalProfit,
+      extraExpenses,
+      finalProfit,
+      totalBankIn,
+      totalBankOut,
+      totalBankBalance,
       availableMonths,
-      filteredEarnings,
-      filteredExpenses,
-      totalPeriodEarnings,
-      totalPeriodExpenses,
-      netPeriodSavings,
-      periodSavingsRate,
-      activeDatesCount: activeDates.length,
-      dailyLedger,
-      allMonthsBreakdown
+      allMonthsBreakdown,
+      activeMetrics,
+      filteredProducts,
+      filteredExpenses
     };
-  }, [earnings, expenses, selectedMonth, currentMonthStr]);
+  }, [products, expenses, selectedMonth, currentMonthStr]);
+
+  // Live Calculations for Product Entry form
+  const parsedSellPrice = parseFloat(sellPrice) || 0;
+  const parsedCostPrice = parseFloat(costPrice) || 0;
+  const parsedQuantity = parseFloat(quantity) || 0;
+
+  // Exact Formula: (Sell Price - Cost Price) * Quantity
+  const liveTotalProfit = Number(((parsedSellPrice - parsedCostPrice) * parsedQuantity).toFixed(2));
 
   // =========================================================================
-  // ACTIONS: ADD EARNING, ADD EXPENSE, DELETE
+  // ACTIONS: ADD PRODUCT, ADD EXPENSE, DELETE, CLEAR
   // =========================================================================
 
-  // Add Earning
-  const handleAddEarning = async (e) => {
+  // Add Product to Firestore
+  const handleAddProduct = async (e) => {
     e.preventDefault();
-    setEarnError('');
+    setProdError('');
 
-    const amt = parseFloat(earnAmount) || 0;
-    if (amt <= 0) {
-      setEarnError('Please enter a valid earning amount');
+    if (!prodName.trim()) {
+      setProdError('Please enter a product name');
       return;
     }
-    if (!earnSource.trim()) {
-      setEarnError('Please enter who paid you (Name / Source)');
+    if (parsedQuantity <= 0) {
+      setProdError('Quantity must be at least 1');
       return;
     }
 
     try {
-      setEarnLoading(true);
+      setProdLoading(true);
 
-      await addDoc(collection(db, 'personal_earnings'), {
-        amount: amt,
-        source: earnSource.trim(),
-        category: earnCategory,
-        date: earnDate || new Date().toISOString().split('T')[0],
-        note: earnNote.trim(),
+      const totalSales = Number((parsedSellPrice * parsedQuantity).toFixed(2));
+      const totalCost = Number((parsedCostPrice * parsedQuantity).toFixed(2));
+      const totalProfit = Number(((parsedSellPrice - parsedCostPrice) * parsedQuantity).toFixed(2));
+
+      await addDoc(collection(db, 'products'), {
+        product_name: prodName.trim(),
+        sell_price: parsedSellPrice,
+        cost_price: parsedCostPrice,
+        quantity: parsedQuantity,
+        total_sales: totalSales,
+        total_cost: totalCost,
+        total_profit: totalProfit,
+        bank: prodBank,
+        entry_date: prodDate || new Date().toISOString().split('T')[0],
         createdAt: serverTimestamp()
       });
 
-      // Reset Form
-      setEarnAmount('');
-      setEarnSource('');
-      setEarnNote('');
+      // Reset form
+      setProdName('');
+      setSellPrice('');
+      setCostPrice('');
+      setQuantity('1');
 
-      // Confetti celebration
+      // Celebration
       confetti({
-        particleCount: 35,
+        particleCount: 40,
         spread: 60,
         origin: { y: 0.8 },
-        colors: ['#10b981', '#059669', '#34d399']
+        colors: ['#22c55e', '#16a34a', '#3b82f6']
       });
 
-      setMessage('Earning added successfully!');
+      setMessage('Product saved to Firebase Cloud!');
       setTimeout(() => setMessage(''), 3000);
     } catch (err) {
       console.error(err);
-      setEarnError(err.message);
+      setProdError(err.message);
     } finally {
-      setEarnLoading(false);
+      setProdLoading(false);
     }
   };
 
-  // Add Expense
+  // Delete Product from Firestore
+  const handleDeleteProduct = async (id) => {
+    try {
+      await deleteDoc(doc(db, 'products', id));
+    } catch (err) {
+      console.error('Delete product error:', err);
+    }
+  };
+
+  // Add Expense to Firestore
   const handleAddExpense = async (e) => {
     e.preventDefault();
     setExpError('');
 
-    const amt = parseFloat(expAmount) || 0;
-    if (amt <= 0) {
-      setExpError('Please enter a valid expense amount');
+    if (!expName.trim()) {
+      setExpError('Please enter an expense name');
       return;
     }
-    if (!expSpentOn.trim()) {
-      setExpError('Please enter what you spent on (Purpose / Item)');
+    const amt = parseFloat(expAmount) || 0;
+    if (amt <= 0) {
+      setExpError('Expense amount must be greater than 0');
       return;
     }
 
     try {
       setExpLoading(true);
 
-      await addDoc(collection(db, 'personal_expenses'), {
+      await addDoc(collection(db, 'expenses'), {
+        expense_name: expName.trim(),
         amount: amt,
-        spent_on: expSpentOn.trim(),
-        category: expCategory,
-        date: expDate || new Date().toISOString().split('T')[0],
-        note: expNote.trim(),
+        bank: expBank,
+        expense_date: expDate || new Date().toISOString().split('T')[0],
         createdAt: serverTimestamp()
       });
 
-      // Reset Form
+      setExpName('');
       setExpAmount('');
-      setExpSpentOn('');
-      setExpNote('');
 
-      setMessage('Expense recorded successfully!');
+      setMessage('Expense saved to Firebase Cloud!');
       setTimeout(() => setMessage(''), 3000);
     } catch (err) {
       console.error(err);
@@ -470,32 +490,32 @@ export default function App() {
     }
   };
 
-  // Confirm Delete Action (Direct Confirmation, NO password)
+  // Confirm Delete Action (Direct Confirmation, No Password Required)
   const handleConfirmDelete = async () => {
     if (!deleteConfirmItem || !deleteConfirmItem.id) return;
 
     try {
       setDeleteLoading(true);
 
-      if (deleteConfirmItem.type === 'DELETE_EARNING') {
-        await deleteDoc(doc(db, 'personal_earnings', deleteConfirmItem.id));
-        setMessage(`Earning entry "${deleteConfirmItem.name}" deleted.`);
+      if (deleteConfirmItem.type === 'DELETE_PRODUCT') {
+        await deleteDoc(doc(db, 'products', deleteConfirmItem.id));
+        setMessage(`Product "${deleteConfirmItem.name}" deleted successfully.`);
       } else if (deleteConfirmItem.type === 'DELETE_EXPENSE') {
-        await deleteDoc(doc(db, 'personal_expenses', deleteConfirmItem.id));
-        setMessage(`Expense entry "${deleteConfirmItem.name}" deleted.`);
+        await deleteDoc(doc(db, 'expenses', deleteConfirmItem.id));
+        setMessage(`Expense "${deleteConfirmItem.name}" deleted successfully.`);
       }
 
       setDeleteConfirmItem(null);
       setTimeout(() => setMessage(''), 3000);
     } catch (err) {
-      console.error('Delete error:', err);
-      alert('Could not delete: ' + err.message);
+      console.error('Delete action error:', err);
+      alert('Could not delete entry: ' + err.message);
     } finally {
       setDeleteLoading(false);
     }
   };
 
-  // Generate & Download Comprehensive Personal Financial PDF Report
+  // Generate & Download Comprehensive Full Details PDF Report
   const handleExportPDF = (targetMonth) => {
     try {
       setPdfGenerating(true);
@@ -505,20 +525,29 @@ export default function App() {
       const pageHeight = doc.internal.pageSize.getHeight();
 
       const isAll = !targetMonth || targetMonth === 'all';
-      const periodLabel = isAll ? 'Lifetime Complete Report' : formatMonthYear(targetMonth);
+      const periodLabel = isAll ? 'Lifetime Complete Audit' : formatMonthYear(targetMonth);
 
-      const tEarns = isAll 
-        ? [...earnings] 
-        : earnings.filter(e => e.date && e.date.startsWith(targetMonth));
+      // Filter products & expenses for this period
+      const targetProds = isAll 
+        ? [...products] 
+        : products.filter(p => p.entry_date && p.entry_date.startsWith(targetMonth));
       
-      const tExps = isAll 
+      const targetExps = isAll 
         ? [...expenses] 
-        : expenses.filter(x => x.date && x.date.startsWith(targetMonth));
+        : expenses.filter(e => e.expense_date && e.expense_date.startsWith(targetMonth));
 
-      const totalEarn = tEarns.reduce((sum, e) => sum + (parseFloat(e.amount) || 0), 0);
-      const totalExp = tExps.reduce((sum, x) => sum + (parseFloat(x.amount) || 0), 0);
-      const netSavings = totalEarn - totalExp;
-      const rate = totalEarn > 0 ? ((netSavings / totalEarn) * 100).toFixed(1) + '%' : '0.0%';
+      // Metrics for the report
+      const tSales = targetProds.reduce((acc, p) => acc + (parseFloat(p.total_sales) || 0), 0);
+      const tCost = targetProds.reduce((acc, p) => acc + (parseFloat(p.total_cost) || 0), 0);
+      const tProfit = targetProds.reduce((acc, p) => acc + (parseFloat(p.total_profit) || 0), 0);
+      const tExpenses = targetExps.reduce((acc, e) => acc + (parseFloat(e.amount) || 0), 0);
+      const finalProfit = tProfit - tExpenses;
+      const profitMargin = tSales > 0 ? ((finalProfit / tSales) * 100).toFixed(1) + '%' : '0.0%';
+
+      // Bank records (Only profit added to bank, expenses deducted)
+      const bProfit = tProfit;
+      const bSpent = tExpenses;
+      const bNet = bProfit - bSpent;
 
       // 1. Header Banner
       doc.setFillColor(15, 23, 42); // slate-900
@@ -527,14 +556,14 @@ export default function App() {
       doc.setTextColor(255, 255, 255);
       doc.setFontSize(18);
       doc.setFont('helvetica', 'bold');
-      doc.text('PERSONAL FINANCIAL & EXPENSE STATEMENT', 14, 16);
+      doc.text('BUSINESS FINANCIAL & ACCOUNTING REPORT', 14, 16);
 
       doc.setFontSize(10);
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(148, 163, 184); // slate-400
       doc.text(`Statement Period: ${periodLabel}`, 14, 25);
       doc.text(`Generated: ${new Date().toLocaleDateString('en-IN')} ${new Date().toLocaleTimeString('en-IN')}`, pageWidth - 14, 25, { align: 'right' });
-      doc.text('Private Personal Ledger • Cloud Synced (dizo-calculation)', 14, 31);
+      doc.text('Cloud Synced Database: dizo-calculation', 14, 31);
 
       // 2. Executive Financial Summary
       doc.setTextColor(15, 23, 42);
@@ -543,67 +572,55 @@ export default function App() {
       doc.text('1. Executive Financial Summary', 14, 46);
 
       const summaryTableData = [
-        ['Total Personal Earnings', formatPDFINR(totalEarn), 'Total Personal Expenses', formatPDFINR(totalExp)],
-        ['Net Savings / Balance', formatPDFINR(netSavings), 'Savings Rate %', rate],
-        ['Total Earning Transactions', `${tEarns.length} entries`, 'Total Expense Transactions', `${tExps.length} entries`]
+        ['Total Sales (Gross Revenue)', formatPDFINR(tSales), 'Total Operating Cost', formatPDFINR(tCost)],
+        ['Total Product Profit', formatPDFINR(tProfit), 'Extra Business Expenses', formatPDFINR(tExpenses)],
+        ['Final Net Profit (Profit - Expenses)', formatPDFINR(finalProfit), 'Net Profit Margin %', profitMargin],
+        ['Total Products Sold Entries', `${targetProds.length} entries`, 'Total Expense Entries', `${targetExps.length} entries`]
       ];
 
       doc.autoTable({
         startY: 50,
-        head: [['Income Metric', 'Amount', 'Expense / Savings Metric', 'Value']],
+        head: [['Financial Metric', 'Amount', 'Cost / Margin Metric', 'Value']],
         body: summaryTableData,
         theme: 'grid',
         headStyles: { fillColor: [30, 41, 59], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 9 },
-        styles: { fontSize: 8.5, cellPadding: 2.5 },
+        styles: { fontSize: 8.5, cellPadding: 2.2 },
         columnStyles: {
           0: { fontStyle: 'bold', textColor: [71, 85, 105] },
-          1: { fontStyle: 'bold', textColor: [22, 101, 52] }, // green
+          1: { fontStyle: 'bold', textColor: [15, 23, 42] },
           2: { fontStyle: 'bold', textColor: [71, 85, 105] },
           3: { fontStyle: 'bold', textColor: [15, 23, 42] }
         }
       });
 
-      // 3. Detailed Earnings Table ("Itemized Earnings")
+      // 3. Bank Account Statement
       let nextY = doc.lastAutoTable.finalY + 8;
-      if (nextY > 230) {
-        doc.addPage();
-        nextY = 20;
-      }
-
       doc.setFontSize(12);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(15, 23, 42);
-      doc.text(`2. Itemized Earnings Ledger (${tEarns.length} Entries)`, 14, nextY);
+      doc.text('2. Bank Account & Cash Statement (Profit In vs Expense Out)', 14, nextY);
 
-      const earnRows = tEarns.map(e => [
-        e.date || '-',
-        e.source || '-',
-        e.category || 'General',
-        e.note || '-',
-        formatPDFINR(e.amount)
-      ]);
-
-      if (earnRows.length === 0) {
-        earnRows.push(['No earnings logged for this period', '-', '-', '-', '-']);
-      } else {
-        earnRows.push(['TOTAL EARNINGS', `${tEarns.length} Entries`, '-', '-', formatPDFINR(totalEarn)]);
-      }
+      const bankTableData = [
+        ['Main Bank Account', formatPDFINR(bProfit), formatPDFINR(bSpent), formatPDFINR(bNet), formatPDFINR(calculations.totalBankBalance)]
+      ];
 
       doc.autoTable({
         startY: nextY + 4,
-        head: [['Date', 'Received From (Source)', 'Category', 'Note / Details', 'Amount (+INR)']],
-        body: earnRows,
-        theme: 'striped',
-        headStyles: { fillColor: [5, 150, 105], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8.5 },
-        styles: { fontSize: 8, cellPadding: 2 },
+        head: [['Bank Account', 'Profit Received', 'Expenses Paid', 'Period Net Flow', 'Current Balance']],
+        body: bankTableData,
+        theme: 'grid',
+        headStyles: { fillColor: [79, 70, 229], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8.5 },
+        styles: { fontSize: 8.5, cellPadding: 2.5 },
         columnStyles: {
-          0: { cellWidth: 24 },
-          1: { fontStyle: 'bold' },
-          4: { fontStyle: 'bold', textColor: [22, 101, 52] }
+          0: { fontStyle: 'bold', textColor: [15, 23, 42] },
+          1: { fontStyle: 'bold', textColor: [22, 101, 52] }, // green
+          2: { fontStyle: 'bold', textColor: [190, 18, 60] }, // red
+          3: { fontStyle: 'bold', textColor: [30, 41, 59] },
+          4: { fontStyle: 'bold', textColor: [67, 56, 202] }
         }
       });
 
-      // 4. Detailed Expenses Table ("Itemized Expenses")
+      // 4. Detailed Product Sales Breakdown Table
       nextY = doc.lastAutoTable.finalY + 8;
       if (nextY > 230) {
         doc.addPage();
@@ -613,33 +630,85 @@ export default function App() {
       doc.setFontSize(12);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(15, 23, 42);
-      doc.text(`3. Itemized Expenses Ledger (${tExps.length} Entries)`, 14, nextY);
+      doc.text(`3. Detailed Product Sales Entries (${targetProds.length} Records)`, 14, nextY);
 
-      const expRows = tExps.map(x => [
-        x.date || '-',
-        x.spent_on || '-',
-        x.category || 'General',
-        x.note || '-',
-        formatPDFINR(x.amount)
+      const prodRows = targetProds.map(p => [
+        p.entry_date || '-',
+        p.product_name,
+        p.quantity,
+        formatPDFINR(p.cost_price),
+        formatPDFINR(p.sell_price),
+        formatPDFINR(p.total_profit)
       ]);
 
-      if (expRows.length === 0) {
-        expRows.push(['No expenses recorded for this period', '-', '-', '-', '-']);
+      if (prodRows.length === 0) {
+        prodRows.push(['No product sales entries for this period', '-', '-', '-', '-', '-']);
       } else {
-        expRows.push(['TOTAL EXPENSES', `${tExps.length} Entries`, '-', '-', formatPDFINR(totalExp)]);
+        // Add Subtotal Row
+        prodRows.push([
+          'TOTALS',
+          `${targetProds.length} Items`,
+          targetProds.reduce((acc, p) => acc + (parseFloat(p.quantity) || 0), 0),
+          formatPDFINR(tCost),
+          formatPDFINR(tSales),
+          formatPDFINR(tProfit)
+        ]);
       }
 
       doc.autoTable({
         startY: nextY + 4,
-        head: [['Date', 'Spent On (Purpose)', 'Category', 'Note / Details', 'Amount (-INR)']],
+        head: [['Date', 'Product Name', 'Qty', 'Cost Price', 'Sell Price', 'Total Profit']],
+        body: prodRows,
+        theme: 'striped',
+        headStyles: { fillColor: [5, 150, 105], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8.5 },
+        styles: { fontSize: 8, cellPadding: 2 },
+        columnStyles: {
+          0: { cellWidth: 24 },
+          1: { fontStyle: 'bold' },
+          5: { fontStyle: 'bold', textColor: [22, 101, 52] }
+        }
+      });
+
+      // 5. Detailed Extra Expenses Breakdown Table
+      nextY = doc.lastAutoTable.finalY + 8;
+      if (nextY > 230) {
+        doc.addPage();
+        nextY = 20;
+      }
+
+      doc.setFontSize(12);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(15, 23, 42);
+      doc.text(`4. Detailed Extra Expenses (${targetExps.length} Records)`, 14, nextY);
+
+      const expRows = targetExps.map(e => [
+        e.expense_date || '-',
+        e.expense_name,
+        formatPDFINR(e.amount)
+      ]);
+
+      if (expRows.length === 0) {
+        expRows.push(['No expenses recorded for this period', '-', '-']);
+      } else {
+        // Add Total Row
+        expRows.push([
+          'TOTALS',
+          `${targetExps.length} Expenses`,
+          formatPDFINR(tExpenses)
+        ]);
+      }
+
+      doc.autoTable({
+        startY: nextY + 4,
+        head: [['Date', 'Expense Name', 'Amount (INR)']],
         body: expRows,
         theme: 'striped',
         headStyles: { fillColor: [225, 29, 72], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8.5 },
         styles: { fontSize: 8, cellPadding: 2 },
         columnStyles: {
-          0: { cellWidth: 24 },
+          0: { cellWidth: 28 },
           1: { fontStyle: 'bold' },
-          4: { fontStyle: 'bold', textColor: [190, 18, 60] }
+          2: { fontStyle: 'bold', textColor: [190, 18, 60] }
         }
       });
 
@@ -650,7 +719,7 @@ export default function App() {
         doc.setFontSize(8);
         doc.setTextColor(148, 163, 184);
         doc.text(
-          `Page ${i} of ${totalPages} • Confidential Personal Diary • Generated via Dizo Calculation`,
+          `Page ${i} of ${totalPages} • Confidential Business Accounting Document • Generated via Apex System`,
           pageWidth / 2,
           pageHeight - 8,
           { align: 'center' }
@@ -658,11 +727,11 @@ export default function App() {
       }
 
       const cleanMonthFile = isAll ? 'Lifetime' : targetMonth;
-      const fileName = `Personal_Calculation_${cleanMonthFile}_${new Date().toISOString().split('T')[0]}.pdf`;
+      const fileName = `Business_Report_${cleanMonthFile}_${new Date().toISOString().split('T')[0]}.pdf`;
       doc.save(fileName);
 
       setIsPdfModalOpen(false);
-      setMessage(`PDF downloaded: ${fileName}`);
+      setMessage(`PDF Report downloaded: ${fileName}`);
       setTimeout(() => setMessage(''), 3000);
     } catch (err) {
       console.error('PDF Generation Error:', err);
@@ -680,7 +749,7 @@ export default function App() {
     setLoginError('');
 
     const inputPass = String(loginPasswordInput || '').trim();
-    const storedPass = String(masterPassword || 'dizo2026').trim();
+    const storedPass = String(masterPassword || '1234').trim();
 
     if (!inputPass) {
       setLoginError('Please enter your password');
@@ -716,6 +785,7 @@ export default function App() {
     setLoginError('');
   };
 
+  // Force Logout From All Devices Everywhere
   const handleLogoutAllDevices = async () => {
     try {
       const newSessionVer = String(Date.now());
@@ -724,6 +794,7 @@ export default function App() {
         updatedAt: serverTimestamp()
       }, { merge: true });
 
+      // Invalidate current device as well
       setIsAuthenticated(false);
       sessionStorage.removeItem('apex_auth_unlocked');
       localStorage.removeItem('apex_auth_unlocked');
@@ -743,7 +814,7 @@ export default function App() {
     setChangePassSuccess('');
 
     const inputCurr = String(currentPassInput || '').trim();
-    const storedPass = String(masterPassword || 'dizo2026').trim();
+    const storedPass = String(masterPassword || '1234').trim();
 
     if (inputCurr !== storedPass) {
       setChangePassError('Current password is incorrect');
@@ -760,6 +831,7 @@ export default function App() {
 
     try {
       const newSessionVer = String(Date.now());
+      // 1. Sync new password and new sessionVersion to Firebase Cloud doc 'system/auth'
       await setDoc(doc(db, 'system', 'auth'), {
         password: newPassInput,
         sessionVersion: newSessionVer,
@@ -769,6 +841,7 @@ export default function App() {
       setMasterPassword(newPassInput);
       localStorage.setItem('apex_master_password', newPassInput);
 
+      // Keep this current device authorized with the new session version
       setActiveSessionVersion(newSessionVer);
       if (localStorage.getItem('apex_auth_unlocked') === 'true') {
         localStorage.setItem('apex_session_version', newSessionVer);
@@ -776,7 +849,7 @@ export default function App() {
         sessionStorage.setItem('apex_session_version', newSessionVer);
       }
 
-      setChangePassSuccess('Password updated! Logged out from all other devices.');
+      setChangePassSuccess('Password updated! Logged out from all other devices successfully.');
 
       setTimeout(() => {
         setIsChangePasswordOpen(false);
@@ -787,6 +860,7 @@ export default function App() {
       }, 1500);
     } catch (err) {
       console.warn('Cloud password update warning:', err);
+      // Fallback update locally
       setMasterPassword(newPassInput);
       localStorage.setItem('apex_master_password', newPassInput);
       setChangePassSuccess('Password updated locally!');
@@ -809,21 +883,24 @@ export default function App() {
       <div className={`min-h-screen flex items-center justify-center p-4 relative overflow-hidden transition-colors ${
         darkMode ? 'bg-slate-950 text-slate-100' : 'bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 text-white'
       }`}>
+        {/* Ambient background glow */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           <div className="absolute -top-32 -left-32 w-96 h-96 bg-emerald-500/15 rounded-full blur-3xl"></div>
           <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-teal-500/15 rounded-full blur-3xl"></div>
         </div>
 
+        {/* Top-right Light/Dark Toggle */}
         <div className="absolute top-5 right-5 z-10">
           <button
             onClick={() => setDarkMode(!darkMode)}
-            className="p-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white transition-colors backdrop-blur-md border border-white/10 cursor-pointer"
+            className="p-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white transition-colors backdrop-blur-md border border-white/10"
             title="Toggle theme"
           >
             {darkMode ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5 text-slate-200" />}
           </button>
         </div>
 
+        {/* Lock Card */}
         <div className={`relative w-full max-w-md rounded-3xl p-8 sm:p-10 border shadow-2xl backdrop-blur-xl transition-all duration-300 ${
           isShaking ? 'animate-bounce' : ''
         } ${
@@ -831,6 +908,7 @@ export default function App() {
             ? 'bg-slate-900/95 border-slate-800 shadow-emerald-950/40 text-slate-100' 
             : 'bg-slate-900/90 border-slate-700/80 shadow-black/50 text-white'
         }`}>
+          {/* Lock Icon Badge */}
           <div className="flex justify-center mb-6">
             <div className="w-20 h-20 rounded-3xl bg-gradient-to-tr from-emerald-500 to-teal-400 p-0.5 shadow-xl shadow-emerald-500/20">
               <div className="w-full h-full bg-slate-950 rounded-[22px] flex items-center justify-center text-emerald-400">
@@ -839,19 +917,21 @@ export default function App() {
             </div>
           </div>
 
+          {/* Heading */}
           <div className="text-center space-y-2 mb-8">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold">
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Personal Finance Ledger</span>
+              <span>Personal Business Accounting</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-              Private Calculation
+              Enter Password
             </h1>
             <p className="text-xs sm:text-sm text-slate-400">
-              Enter your master password to unlock your personal diary.
+              This business dashboard is private. Please enter your password to unlock the account.
             </p>
           </div>
 
+          {/* Form */}
           <form onSubmit={handleLogin} className="space-y-5">
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center justify-between">
@@ -872,7 +952,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShowLoginPassword(!showLoginPassword)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors p-1 cursor-pointer"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors p-1"
                   tabIndex={-1}
                 >
                   {showLoginPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
@@ -898,7 +978,7 @@ export default function App() {
                 <span>Remember this device</span>
               </label>
               <span className="text-slate-500">
-                PIN: <strong className="text-emerald-400 font-mono font-bold">dizo2026</strong>
+                Default PIN: <strong className="text-emerald-400 font-mono font-bold">1234</strong>
               </span>
             </div>
 
@@ -907,48 +987,47 @@ export default function App() {
               className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-bold text-sm tracking-wide shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2 transition-all transform active:scale-[0.98] cursor-pointer"
             >
               <Unlock className="w-4 h-4" />
-              <span>Unlock Personal Diary</span>
+              <span>Unlock Dashboard</span>
             </button>
           </form>
 
+          {/* Footer note */}
           <div className="mt-8 pt-5 border-t border-slate-800/80 text-center text-[11px] text-slate-500 flex items-center justify-center gap-2">
             <Cloud className="w-3.5 h-3.5 text-emerald-500" />
-            <span>Encrypted Cloud Sync (dizo-calculation)</span>
+            <span>Protected with Firebase Cloud (dizo-calculation)</span>
           </div>
         </div>
       </div>
     );
   }
 
-  // =========================================================================
-  // MAIN DASHBOARD (AUTHENTICATED)
-  // =========================================================================
   return (
-    <div className="min-h-screen bg-slate-100/70 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans p-2.5 sm:p-4 lg:p-5 transition-colors">
-      <div className="max-w-6xl mx-auto space-y-3 sm:space-y-4">
+    <div className="min-h-screen bg-slate-100/70 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans p-3 sm:p-6 lg:p-8 transition-colors">
+      <div className="max-w-6xl mx-auto space-y-6">
 
         {/* Top Header Bar */}
-        <header className="bg-white dark:bg-slate-900 rounded-2xl p-3 sm:p-4 shadow-sm border border-slate-200/80 dark:border-slate-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-black text-xl shadow-md shadow-emerald-600/20 shrink-0">
+        <header className="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-6 shadow-sm border border-slate-200/80 dark:border-slate-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center font-black text-2xl shadow-md shadow-emerald-600/20">
               ₹
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight">
-                  Personal Calculation &amp; Ledger
+                <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+                  Business Accounting Dashboard
                 </h1>
-                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${
+                {/* Firebase Live Cloud Status Pill */}
+                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
                   firebaseConnected 
                     ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' 
                     : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 animate-pulse'
                 }`}>
-                  <Cloud className="w-2.5 h-2.5" />
-                  {firebaseConnected ? 'Live' : 'Connecting...'}
+                  <Cloud className="w-3 h-3" />
+                  {firebaseConnected ? 'Firebase Cloud Live' : 'Connecting Cloud...'}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400">
-                Daily Income &amp; Expense Ledger • <strong className="font-mono text-slate-600 dark:text-slate-300">dizo-calculation</strong>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Connected to project: <strong className="font-mono text-slate-700 dark:text-slate-300">dizo-calculation</strong>
               </p>
             </div>
           </div>
@@ -960,11 +1039,11 @@ export default function App() {
                 setPdfSelectedMonth(selectedMonth || 'all');
                 setIsPdfModalOpen(true);
               }}
-              className="px-2.5 py-1.5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 text-xs font-bold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
-              title="Download Personal Financial PDF Report"
+              className="px-3.5 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 text-xs font-bold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+              title="Download Full Details Financial PDF Report"
             >
-              <FileText className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-              <span>PDF</span>
+              <FileText className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+              <span>Download PDF</span>
             </button>
 
             {/* Change Password */}
@@ -977,33 +1056,48 @@ export default function App() {
                 setNewPassInput('');
                 setConfirmPassInput('');
               }}
-              className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-400 flex items-center gap-1.5 transition-colors cursor-pointer"
-              title="Change Password"
+              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-400 flex items-center gap-1.5 transition-colors cursor-pointer"
+              title="Change Master Password"
             >
-              <Key className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <Key className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
               <span>Password</span>
             </button>
 
-            {/* Lock Dashboard */}
+            {/* Lock / Logout */}
             <button
               onClick={handleLogout}
-              className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 flex items-center gap-1.5 transition-colors cursor-pointer"
               title="Lock Dashboard"
             >
-              <LogOut className="w-3.5 h-3.5 text-rose-500" />
+              <LogOut className="w-4 h-4 text-rose-500" />
               <span>Lock</span>
             </button>
 
             {/* Dark Mode */}
             <button
               onClick={() => setDarkMode(!darkMode)}
-              className="p-1.5 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               title="Toggle Light / Dark mode"
             >
-              {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
+              {darkMode ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5 text-slate-600" />}
             </button>
           </div>
         </header>
+
+        {/* Firebase Error Banner if Firestore Database isn't enabled yet */}
+        {firebaseError && (
+          <div className="p-4 rounded-3xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs space-y-2">
+            <div className="flex items-center gap-2 font-bold text-sm">
+              <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
+              <span>Firebase Action Needed: Enable Firestore Database</span>
+            </div>
+            <p className="leading-relaxed">
+              Agar aapne Firebase Console me abhi tak **Firestore Database** enable nahi kiya hai, toh Firebase Console me jakar:
+              <br />
+              👉 <strong>Databases and storage → Firestore Database → Create database → Start in test mode → Enable</strong> par click kar lijiye.
+            </p>
+          </div>
+        )}
 
         {/* Success Message Banner */}
         {message && (
@@ -1013,28 +1107,35 @@ export default function App() {
           </div>
         )}
 
-        {/* MONTH & PERIOD SELECTOR TOOLBAR */}
-        <div className="bg-white dark:bg-slate-900 px-3.5 py-2 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600">
-              <Calendar className="w-4 h-4" />
+        {/* ========================================================================= */}
+        {/* MONTH & YEAR SELECTOR TOOLBAR */}
+        {/* ========================================================================= */}
+        <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600">
+              <Calendar className="w-5 h-5" />
             </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Timeframe:</span>
-              <span className="text-sm font-extrabold text-slate-900 dark:text-white">
-                {formatMonthYear(selectedMonth)}
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block">
+                Select Month & Year
               </span>
-              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                {selectedMonth !== 'all' ? 'Active' : 'Lifetime'}
-              </span>
+              <div className="flex items-center gap-2 mt-0.5">
+                <span className="text-base font-extrabold text-slate-900 dark:text-white">
+                  {formatMonthYear(selectedMonth)}
+                </span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                  {selectedMonth !== 'all' ? 'Monthly Filter Active' : 'Lifetime Total'}
+                </span>
+              </div>
             </div>
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto">
+            {/* Month Dropdown */}
             <select
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(e.target.value)}
-              className="w-full sm:w-auto px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-bold focus:ring-2 focus:ring-emerald-500 outline-none cursor-pointer"
+              className="w-full sm:w-auto px-4 py-2.5 rounded-2xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs sm:text-sm font-bold focus:ring-2 focus:ring-emerald-500 outline-none"
             >
               <option value="all">🌟 All Months (Lifetime Total)</option>
               {calculations.availableMonths.map((mStr) => (
@@ -1044,768 +1145,220 @@ export default function App() {
               ))}
             </select>
 
+            {/* Quick Button for Current Month */}
             {selectedMonth !== currentMonthStr && (
               <button
                 onClick={() => setSelectedMonth(currentMonthStr)}
-                className="px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer"
+                className="px-3.5 py-2.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 text-xs font-bold transition-colors whitespace-nowrap"
               >
-                Current
+                Current Month
               </button>
             )}
           </div>
         </div>
 
-        {/* 1. TOP SUMMARY CARDS (EARNINGS, EXPENSES, NET SAVINGS) */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-          {/* Total Earnings */}
-          <div className="p-3 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 space-y-1">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-extrabold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider block">
-                Total Earnings
-              </span>
-              <div className="p-1 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300">
-                <ArrowUpRight className="w-3.5 h-3.5" />
-              </div>
-            </div>
-            <div className="text-lg sm:text-xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
-              +{formatINR(calculations.totalPeriodEarnings)}
-            </div>
-            <span className="text-[10px] text-emerald-700/80 dark:text-emerald-400/80 block">
-              {calculations.filteredEarnings.length} entries
-            </span>
-          </div>
-
-          {/* Total Expenses */}
-          <div className="p-3 rounded-2xl bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/60 space-y-1">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-extrabold text-rose-800 dark:text-rose-300 uppercase tracking-wider block">
-                Total Expenses
-              </span>
-              <div className="p-1 rounded-lg bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300">
-                <ArrowDownRight className="w-3.5 h-3.5" />
-              </div>
-            </div>
-            <div className="text-lg sm:text-xl font-black text-rose-600 dark:text-rose-400 font-mono">
-              -{formatINR(calculations.totalPeriodExpenses)}
-            </div>
-            <span className="text-[10px] text-rose-700/80 dark:text-rose-400/80 block">
-              {calculations.filteredExpenses.length} entries
-            </span>
-          </div>
-
-          {/* Net Savings / In-Hand Balance */}
-          <div className={`p-3 rounded-2xl border shadow-sm space-y-1 ${
-            calculations.netPeriodSavings >= 0 
-              ? 'bg-gradient-to-br from-emerald-600 to-teal-700 text-white border-emerald-600' 
-              : 'bg-gradient-to-br from-rose-600 to-red-700 text-white border-rose-600'
-          }`}>
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase tracking-wider text-emerald-100 block">
-                Net Balance
-              </span>
-              <Wallet className="w-3.5 h-3.5 text-emerald-100" />
-            </div>
-            <div className="text-lg sm:text-xl font-black font-mono">
-              {formatINR(calculations.netPeriodSavings)}
-            </div>
-            <span className="text-[10px] text-emerald-100/90 block">
-              Earnings − Expenses
-            </span>
-          </div>
-
-          {/* Savings Rate & Active Days */}
-          <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 space-y-1">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                Ratio &amp; Days
-              </span>
-              <PieChart className="w-3.5 h-3.5 text-indigo-500" />
-            </div>
-            <div className="text-lg sm:text-xl font-black text-slate-900 dark:text-white font-mono">
-              {calculations.periodSavingsRate}
-            </div>
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 block">
-              {calculations.activeDatesCount} active days
-            </span>
-          </div>
-        </div>
-
-        {/* 2. TRANSACTION ENTRY: TOGGLEABLE & COMPACT */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-2.5 sm:p-3 shadow-sm flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
-              Record New Income or Expense:
-            </span>
-          </div>
-          <button
-            onClick={() => setShowForms(!showForms)}
-            className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm shadow-emerald-600/20"
-          >
-            <PlusCircle className="w-3.5 h-3.5" />
-            <span>{showForms ? 'Hide Entry Forms' : '+ Add Earning / - Add Expense'}</span>
-            {showForms ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-          </button>
-        </div>
-
-        {showForms && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 animate-fadeIn">
-
-          {/* LEFT: 🟢 Add Daily Earning */}
-          <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-emerald-600">
-                  <ArrowUpRight className="w-4 h-4" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                    Add Earning
-                  </h2>
-                  <p className="text-[11px] text-slate-400">
-                    Who paid you &amp; amount
-                  </p>
-                </div>
-              </div>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                + Income
-              </span>
-            </div>
-
-            <form onSubmit={handleAddEarning} className="space-y-2.5">
-              {earnError && (
-                <div className="p-2 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-bold">
-                  {earnError}
-                </div>
-              )}
-
-              {/* Amount & Date */}
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
-                    Amount (₹) *
-                  </label>
-                  <input
-                    type="number"
-                    step="any"
-                    min="0.01"
-                    required
-                    placeholder="0.00"
-                    value={earnAmount}
-                    onChange={(e) => setEarnAmount(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-mono text-sm font-bold focus:ring-2 focus:ring-emerald-500 outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
-                    Date *
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={earnDate}
-                    onChange={(e) => setEarnDate(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
-                  />
-                </div>
-              </div>
-
-              {/* Received From (Source / Client / Person) */}
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
-                  Received From (Source / Client) *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Rahul, Client XYZ, Salary, Project..."
-                  value={earnSource}
-                  onChange={(e) => setEarnSource(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-semibold focus:ring-2 focus:ring-emerald-500 outline-none"
-                />
-              </div>
-
-              {/* Category & Note */}
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
-                    Category
-                  </label>
-                  <select
-                    value={earnCategory}
-                    onChange={(e) => setEarnCategory(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-semibold focus:ring-2 focus:ring-emerald-500 outline-none cursor-pointer"
-                  >
-                    <option value="Client">Client</option>
-                    <option value="Salary">Salary</option>
-                    <option value="Freelance">Freelancing</option>
-                    <option value="Business">Business</option>
-                    <option value="Friend">Friend</option>
-                    <option value="Gift">Gift</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
-                    Note (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Advance, final..."
-                    value={earnNote}
-                    onChange={(e) => setEarnNote(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
-                  />
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={earnLoading}
-                className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm shadow-emerald-600/20 active:scale-[0.99] transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                <PlusCircle className="w-3.5 h-3.5" />
-                <span>{earnLoading ? 'Saving...' : '+ Save Earning'}</span>
-              </button>
-            </form>
-          </div>
-
-          {/* RIGHT: 🔴 Add Daily Expense */}
-          <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950 text-rose-600">
-                  <ArrowDownRight className="w-4 h-4" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                    Add Expense
-                  </h2>
-                  <p className="text-[11px] text-slate-400">
-                    Where spent &amp; amount
-                  </p>
-                </div>
-              </div>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">
-                - Expense
-              </span>
-            </div>
-
-            <form onSubmit={handleAddExpense} className="space-y-2.5">
-              {expError && (
-                <div className="p-2 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-bold">
-                  {expError}
-                </div>
-              )}
-
-              {/* Amount & Date */}
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
-                    Amount (₹) *
-                  </label>
-                  <input
-                    type="number"
-                    step="any"
-                    min="0.01"
-                    required
-                    placeholder="0.00"
-                    value={expAmount}
-                    onChange={(e) => setExpAmount(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-mono text-sm font-bold focus:ring-2 focus:ring-rose-500 outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
-                    Date *
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={expDate}
-                    onChange={(e) => setExpDate(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs focus:ring-2 focus:ring-rose-500 outline-none"
-                  />
-                </div>
-              </div>
-
-              {/* Spent On (Purpose / Item Name) */}
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
-                  Spent On (Purpose / Item) *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Room Rent, Petrol, Food, Recharge..."
-                  value={expSpentOn}
-                  onChange={(e) => setExpSpentOn(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-semibold focus:ring-2 focus:ring-rose-500 outline-none"
-                />
-              </div>
-
-              {/* Category & Note */}
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
-                    Category
-                  </label>
-                  <select
-                    value={expCategory}
-                    onChange={(e) => setExpCategory(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-semibold focus:ring-2 focus:ring-rose-500 outline-none cursor-pointer"
-                  >
-                    <option value="Food">Food &amp; Groceries</option>
-                    <option value="Rent">Rent</option>
-                    <option value="Travel">Travel &amp; Fuel</option>
-                    <option value="Bills">Bills &amp; Utilities</option>
-                    <option value="Shopping">Shopping</option>
-                    <option value="Medical">Medical &amp; Healthcare</option>
-                    <option value="Personal">Personal</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
-                    Note (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Monthly, travel..."
-                    value={expNote}
-                    onChange={(e) => setExpNote(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs focus:ring-2 focus:ring-rose-500 outline-none"
-                  />
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={expLoading}
-                className="w-full py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm shadow-rose-600/20 active:scale-[0.99] transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                <PlusCircle className="w-3.5 h-3.5" />
-                <span>{expLoading ? 'Saving...' : '- Save Expense'}</span>
-              </button>
-            </form>
-          </div>
-
-          </div>
-        )}
-
-        {/* 3. TAB CONTROLLER: DAY-WISE BREAKDOWN vs DETAILED LISTS */}
-        <div className="flex items-center gap-2 border-b border-slate-200/80 dark:border-slate-800 pb-1.5">
-          <button
-            onClick={() => setActiveTab('daily')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'daily'
-                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
-                : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-            }`}
-          >
-            <Calendar className="w-3.5 h-3.5" />
-            <span>📅 Day-Wise Breakdown</span>
-            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-200/50 dark:bg-slate-800">
-              {calculations.dailyLedger.length} Days
-            </span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('earnings')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'earnings'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'text-slate-500 hover:text-emerald-600'
-            }`}
-          >
-            <ArrowUpRight className="w-3.5 h-3.5" />
-            <span>All Earnings</span>
-            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-              {calculations.filteredEarnings.length}
-            </span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('expenses')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'expenses'
-                ? 'bg-rose-600 text-white shadow-sm'
-                : 'text-slate-500 hover:text-rose-600'
-            }`}
-          >
-            <ArrowDownRight className="w-3.5 h-3.5" />
-            <span>All Expenses</span>
-            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">
-              {calculations.filteredExpenses.length}
-            </span>
-          </button>
-        </div>
-
-        {/* 4. MAIN CONTENT VIEW BASED ON ACTIVE TAB */}
-        {activeTab === 'daily' && (
-          <div className="space-y-2 sm:space-y-2.5">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                  Day-Wise Ledger Breakdown
-                </h3>
-                <p className="text-[11px] text-slate-400">
-                  Daily individual earnings and spending breakdown
-                </p>
-              </div>
-              <span className="text-xs font-bold text-slate-400 font-mono">
-                {calculations.dailyLedger.length} active days
-              </span>
-            </div>
-
-            {calculations.dailyLedger.length === 0 ? (
-              <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 text-center border border-slate-200/80 dark:border-slate-800 space-y-1.5">
-                <Calendar className="w-8 h-8 text-slate-300 dark:text-slate-700 mx-auto" />
-                <h4 className="text-sm font-bold text-slate-700 dark:text-slate-300">No records found for this period</h4>
-                <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
-                  Add your daily earnings and expenses above to see the day-wise breakdown.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-2 sm:space-y-2.5">
-                {calculations.dailyLedger.map((day) => (
-                  <div 
-                    key={day.date}
-                    className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-2.5 sm:p-3 shadow-sm space-y-2"
-                  >
-                    {/* Day Header with Inline Totals */}
-                    <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-100 dark:border-slate-800 pb-1.5">
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-indigo-500 shrink-0"></span>
-                        <h4 className="text-xs sm:text-sm font-black text-slate-900 dark:text-white">
-                          {formatDayDate(day.date)}
-                        </h4>
-                        <span className="text-[10px] text-slate-400 font-mono bg-slate-100 dark:bg-slate-800 px-1.5 py-0.2 rounded">
-                          {day.date}
-                        </span>
-                      </div>
-
-                      {/* Day Stats Compact Badges */}
-                      <div className="flex items-center gap-1.5">
-                        {/* Day Earned */}
-                        <span className="px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/60 dark:border-emerald-900/60 text-[11px] font-bold font-mono text-emerald-600 dark:text-emerald-400">
-                          +{formatINR(day.dayEarnTotal)}
-                        </span>
-
-                        {/* Day Spent */}
-                        <span className="px-2 py-0.5 rounded-lg bg-rose-50 dark:bg-rose-950/60 border border-rose-200/60 dark:border-rose-900/60 text-[11px] font-bold font-mono text-rose-600 dark:text-rose-400">
-                          -{formatINR(day.dayExpTotal)}
-                        </span>
-
-                        {/* Day Net */}
-                        <span className={`px-2 py-0.5 rounded-lg text-[11px] font-black font-mono ${
-                          day.dayNet >= 0 
-                            ? 'bg-emerald-600 text-white' 
-                            : 'bg-rose-600 text-white'
-                        }`}>
-                          Net: {formatINR(day.dayNet)}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Day Content: Left = Earnings | Right = Expenses */}
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 pt-0.5">
-
-                      {/* Earnings on this day */}
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between text-[11px] font-bold text-emerald-700 dark:text-emerald-400 px-0.5">
-                          <span>🟢 Earnings ({day.earnings.length})</span>
-                        </div>
-
-                        {day.earnings.length === 0 ? (
-                          <div className="py-1 px-2 rounded-lg bg-slate-50 dark:bg-slate-800/40 text-[10px] text-slate-400 italic">
-                            No earnings on this date
-                          </div>
-                        ) : (
-                          <div className="space-y-1">
-                            {day.earnings.map((e) => (
-                              <div 
-                                key={e.id}
-                                className="py-1 px-2.5 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/30 flex items-center justify-between gap-2 text-xs"
-                              >
-                                <div className="flex items-center gap-1.5 min-w-0">
-                                  <span className="font-extrabold text-slate-900 dark:text-slate-100 truncate">
-                                    {e.source}
-                                  </span>
-                                  <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 shrink-0">
-                                    {e.category}
-                                  </span>
-                                  {e.note && (
-                                    <span className="text-[10px] text-slate-400 truncate hidden sm:inline max-w-[130px]">
-                                      • {e.note}
-                                    </span>
-                                  )}
-                                </div>
-
-                                <div className="flex items-center gap-1.5 shrink-0">
-                                  <span className="font-black font-mono text-emerald-600 dark:text-emerald-400 text-xs">
-                                    +{formatINR(e.amount)}
-                                  </span>
-                                  <button
-                                    onClick={() => setDeleteConfirmItem({
-                                      type: 'DELETE_EARNING',
-                                      id: e.id,
-                                      name: `Earning from ${e.source}`,
-                                      detail: `Amount: +${formatINR(e.amount)} • Date: ${e.date}`
-                                    })}
-                                    title="Delete Earning"
-                                    className="p-0.5 rounded text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                                  >
-                                    <Trash2 className="w-3 h-3" />
-                                  </button>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Expenses on this day */}
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between text-[11px] font-bold text-rose-700 dark:text-rose-400 px-0.5">
-                          <span>🔴 Expenses ({day.expenses.length})</span>
-                        </div>
-
-                        {day.expenses.length === 0 ? (
-                          <div className="py-1 px-2 rounded-lg bg-slate-50 dark:bg-slate-800/40 text-[10px] text-slate-400 italic">
-                            No expenses on this date
-                          </div>
-                        ) : (
-                          <div className="space-y-1">
-                            {day.expenses.map((x) => (
-                              <div 
-                                key={x.id}
-                                className="py-1 px-2.5 rounded-xl bg-rose-50/50 dark:bg-rose-950/20 border border-rose-100 dark:border-rose-900/30 flex items-center justify-between gap-2 text-xs"
-                              >
-                                <div className="flex items-center gap-1.5 min-w-0">
-                                  <span className="font-extrabold text-slate-900 dark:text-slate-100 truncate">
-                                    {x.spent_on}
-                                  </span>
-                                  <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-300 shrink-0">
-                                    {x.category}
-                                  </span>
-                                  {x.note && (
-                                    <span className="text-[10px] text-slate-400 truncate hidden sm:inline max-w-[130px]">
-                                      • {x.note}
-                                    </span>
-                                  )}
-                                </div>
-
-                                <div className="flex items-center gap-1.5 shrink-0">
-                                  <span className="font-black font-mono text-rose-600 dark:text-rose-400 text-xs">
-                                    -{formatINR(x.amount)}
-                                  </span>
-                                  <button
-                                    onClick={() => setDeleteConfirmItem({
-                                      type: 'DELETE_EXPENSE',
-                                      id: x.id,
-                                      name: `Expense on ${x.spent_on}`,
-                                      detail: `Amount: -${formatINR(x.amount)} • Date: ${x.date}`
-                                    })}
-                                    title="Delete Expense"
-                                    className="p-0.5 rounded text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                                  >
-                                    <Trash2 className="w-3 h-3" />
-                                  </button>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* VIEW TAB: ALL EARNINGS LIST */}
-        {activeTab === 'earnings' && (
-          <div className="bg-white dark:bg-slate-900 rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
-              <div>
-                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                  Earnings Records
-                </h3>
-                <p className="text-[11px] text-slate-400">
-                  Full itemized list of all income for {formatMonthYear(selectedMonth)}
-                </p>
-              </div>
-              <span className="text-xs font-black font-mono text-emerald-600">
-                Total: +{formatINR(calculations.totalPeriodEarnings)}
-              </span>
-            </div>
-
-            <div className="overflow-x-auto rounded-xl border border-slate-200/80 dark:border-slate-800">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-400 uppercase font-bold text-[10px] tracking-wider border-b border-slate-200/80 dark:border-slate-800">
-                  <tr>
-                    <th className="py-2 px-2.5">Date</th>
-                    <th className="py-2 px-2.5">Received From (Source)</th>
-                    <th className="py-2 px-2.5">Category</th>
-                    <th className="py-2 px-2.5">Note / Details</th>
-                    <th className="py-2 px-2.5 text-right">Amount</th>
-                    <th className="py-2 px-2.5 text-center">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
-                  {calculations.filteredEarnings.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="py-6 text-center text-slate-400 text-xs">
-                        No earnings recorded for this timeframe.
-                      </td>
-                    </tr>
-                  ) : (
-                    calculations.filteredEarnings.map((e) => (
-                      <tr key={e.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                        <td className="py-2 px-2.5 whitespace-nowrap text-slate-400 font-mono text-[11px]">{e.date}</td>
-                        <td className="py-2 px-2.5 font-bold text-slate-900 dark:text-white">{e.source}</td>
-                        <td className="py-2 px-2.5">
-                          <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                            {e.category}
-                          </span>
-                        </td>
-                        <td className="py-2 px-2.5 text-slate-500 dark:text-slate-400 text-[11px]">{e.note || '-'}</td>
-                        <td className="py-2 px-2.5 text-right font-mono font-black text-emerald-600 dark:text-emerald-400">
-                          +{formatINR(e.amount)}
-                        </td>
-                        <td className="py-2 px-2.5 text-center">
-                          <button
-                            onClick={() => setDeleteConfirmItem({
-                              type: 'DELETE_EARNING',
-                              id: e.id,
-                              name: `Earning from ${e.source}`,
-                              detail: `Amount: +${formatINR(e.amount)} • Date: ${e.date}`
-                            })}
-                            className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                            title="Delete"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* VIEW TAB: ALL EXPENSES LIST */}
-        {activeTab === 'expenses' && (
-          <div className="bg-white dark:bg-slate-900 rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
-              <div>
-                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                  Expenses Records
-                </h3>
-                <p className="text-[11px] text-slate-400">
-                  Full itemized list of all spending for {formatMonthYear(selectedMonth)}
-                </p>
-              </div>
-              <span className="text-xs font-black font-mono text-rose-600">
-                Total: -{formatINR(calculations.totalPeriodExpenses)}
-              </span>
-            </div>
-
-            <div className="overflow-x-auto rounded-xl border border-slate-200/80 dark:border-slate-800">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-400 uppercase font-bold text-[10px] tracking-wider border-b border-slate-200/80 dark:border-slate-800">
-                  <tr>
-                    <th className="py-2 px-2.5">Date</th>
-                    <th className="py-2 px-2.5">Spent On (Purpose)</th>
-                    <th className="py-2 px-2.5">Category</th>
-                    <th className="py-2 px-2.5">Note / Details</th>
-                    <th className="py-2 px-2.5 text-right">Amount</th>
-                    <th className="py-2 px-2.5 text-center">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
-                  {calculations.filteredExpenses.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="py-6 text-center text-slate-400 text-xs">
-                        No expenses recorded for this timeframe.
-                      </td>
-                    </tr>
-                  ) : (
-                    calculations.filteredExpenses.map((x) => (
-                      <tr key={x.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                        <td className="py-2 px-2.5 whitespace-nowrap text-slate-400 font-mono text-[11px]">{x.date}</td>
-                        <td className="py-2 px-2.5 font-bold text-slate-900 dark:text-white">{x.spent_on}</td>
-                        <td className="py-2 px-2.5">
-                          <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
-                            {x.category}
-                          </span>
-                        </td>
-                        <td className="py-2 px-2.5 text-slate-500 dark:text-slate-400 text-[11px]">{x.note || '-'}</td>
-                        <td className="py-2 px-2.5 text-right font-mono font-black text-rose-600 dark:text-rose-400">
-                          -{formatINR(x.amount)}
-                        </td>
-                        <td className="py-2 px-2.5 text-center">
-                          <button
-                            onClick={() => setDeleteConfirmItem({
-                              type: 'DELETE_EXPENSE',
-                              id: x.id,
-                              name: `Expense on ${x.spent_on}`,
-                              detail: `Amount: -${formatINR(x.amount)} • Date: ${x.date}`
-                            })}
-                            className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                            title="Delete"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* 5. MONTHLY FINANCIAL AUDIT TABLE */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
-          <div className="flex items-center justify-between">
+        {/* ========================================================================= */}
+        {/* 1. MONTHLY INCOME & EXPENSE SUMMARY */}
+        {/* ========================================================================= */}
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-6">
+          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
             <div>
-              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                Monthly Performance History
-              </h3>
-              <p className="text-[11px] text-slate-400">
-                Click any month to inspect its day-wise entries
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
+                  Monthly Income & Expense Summary
+                </h2>
+              </div>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Financial performance for {formatMonthYear(selectedMonth)} (Stored on Google Cloud)
+              </p>
+            </div>
+            <span className="text-xs font-bold text-slate-500 bg-slate-100 dark:bg-slate-800 px-3 py-1 rounded-full font-mono">
+              {formatMonthYear(selectedMonth)}
+            </span>
+          </div>
+
+          {/* 5 Required Metrics Cards */}
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
+            {/* Total Sales */}
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60">
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                Total Sales
+              </span>
+              <div className="text-lg sm:text-xl font-black text-slate-900 dark:text-white font-mono mt-1">
+                {formatINR(calculations.activeMetrics.totalSales || 0)}
+              </div>
+              <span className="text-[10px] text-emerald-600 font-semibold block mt-0.5">
+                Gross sales revenue
+              </span>
+            </div>
+
+            {/* Total Cost */}
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60">
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                Total Cost
+              </span>
+              <div className="text-lg sm:text-xl font-black text-slate-700 dark:text-slate-300 font-mono mt-1">
+                {formatINR(calculations.activeMetrics.totalCost || 0)}
+              </div>
+              <span className="text-[10px] text-slate-400 block mt-0.5">
+                Product acquisition cost
+              </span>
+            </div>
+
+            {/* Total Profit */}
+            <div className="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60">
+              <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider block">
+                Total Profit
+              </span>
+              <div className="text-lg sm:text-xl font-black text-emerald-600 dark:text-emerald-400 font-mono mt-1">
+                {formatINR(calculations.activeMetrics.totalProfit || 0)}
+              </div>
+              <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold block mt-0.5">
+                Sales − Cost
+              </span>
+            </div>
+
+            {/* Extra Expenses */}
+            <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60">
+              <span className="text-[10px] font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider block">
+                Extra Expenses
+              </span>
+              <div className="text-lg sm:text-xl font-black text-amber-600 dark:text-amber-400 font-mono mt-1">
+                {formatINR(calculations.activeMetrics.extraExpenses || 0)}
+              </div>
+              <span className="text-[10px] text-amber-700 dark:text-amber-400 font-semibold block mt-0.5">
+                Operational overheads
+              </span>
+            </div>
+
+            {/* Final Net Profit */}
+            <div className={`p-4 rounded-2xl border col-span-2 lg:col-span-1 shadow-sm ${
+              (calculations.activeMetrics.finalProfit || 0) >= 0
+                ? 'bg-gradient-to-br from-emerald-600 to-teal-700 text-white border-emerald-600'
+                : 'bg-gradient-to-br from-rose-600 to-red-700 text-white border-rose-600'
+            }`}>
+              <span className="text-[10px] font-black uppercase tracking-wider text-emerald-100 block">
+                Final Net Profit
+              </span>
+              <div className="text-lg sm:text-xl font-black font-mono mt-1">
+                {formatINR(calculations.activeMetrics.finalProfit || 0)}
+              </div>
+              <span className="text-[10px] text-emerald-100 font-semibold block mt-0.5">
+                Total Profit − Expenses
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* ========================================================================= */}
+        {/* 2. MONTHLY BANK BALANCE (Main Bank Account) */}
+        {/* ========================================================================= */}
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-6">
+          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+                <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
+                  Bank Balance &amp; Transactions
+                </h2>
+              </div>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Profit received, expenses paid, and current balance for {formatMonthYear(selectedMonth)}
               </p>
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-slate-200/80 dark:border-slate-800">
+          {/* Unified Main Bank Record */}
+          <div className="p-5 sm:p-6 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-4">
+            <div className="flex items-center justify-between flex-wrap gap-3">
+              <div className="flex items-center gap-3">
+                <div className="p-3 rounded-2xl bg-indigo-100 dark:bg-indigo-950 text-indigo-600 shadow-sm">
+                  <Building2 className="w-6 h-6" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-lg font-black text-slate-900 dark:text-white">
+                      Main Bank Account
+                    </h3>
+                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
+                      Active Account
+                    </span>
+                  </div>
+                  <span className="text-xs text-slate-400">All product profits credited &amp; expenses deducted here</span>
+                </div>
+              </div>
+              <div className="text-right">
+                <span className="text-[10px] font-bold text-slate-400 uppercase block">Current Balance</span>
+                <span className="text-xl sm:text-2xl font-black font-mono text-indigo-600 dark:text-indigo-400">
+                  {formatINR(calculations.totalBankBalance)}
+                </span>
+              </div>
+            </div>
+
+            {/* Monthly Flow Stats */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-slate-200/60 dark:border-slate-700/60">
+              <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800">
+                <span className="text-[10px] font-bold text-slate-400 uppercase block">Profit Received</span>
+                <span className="text-base sm:text-lg font-black font-mono text-emerald-600 mt-1 block">
+                  +{formatINR(calculations.activeMetrics.bank?.moneyReceived || 0)}
+                </span>
+                <span className="text-[10px] text-slate-400 block mt-0.5">Product profit added</span>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800">
+                <span className="text-[10px] font-bold text-slate-400 uppercase block">Expenses Paid</span>
+                <span className="text-base sm:text-lg font-black font-mono text-rose-600 mt-1 block">
+                  -{formatINR(calculations.activeMetrics.bank?.moneySpent || 0)}
+                </span>
+                <span className="text-[10px] text-slate-400 block mt-0.5">Expenses deducted</span>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800">
+                <span className="text-[10px] font-bold text-slate-400 uppercase block">Monthly Net Balance Flow</span>
+                <span className={`text-base sm:text-lg font-black font-mono mt-1 block ${(calculations.activeMetrics.bank?.monthlyNet || 0) >= 0 ? 'text-indigo-600 dark:text-indigo-400' : 'text-rose-600'}`}>
+                  {formatINR(calculations.activeMetrics.bank?.monthlyNet || 0)}
+                </span>
+                <span className="text-[10px] text-slate-400 block mt-0.5">Profit Received − Expenses</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* ========================================================================= */}
+        {/* ALL-MONTHS HISTORICAL AUDIT TABLE */}
+        {/* ========================================================================= */}
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                Monthly Financial History Table
+              </h3>
+              <p className="text-xs text-slate-400">
+                Click any month to inspect its complete records
+              </p>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto rounded-2xl border border-slate-200/80 dark:border-slate-800">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-400 uppercase font-bold text-[10px] tracking-wider border-b border-slate-200/80 dark:border-slate-800">
                 <tr>
-                  <th className="py-2 px-2.5">Month</th>
-                  <th className="py-2 px-2.5 text-right">Total Earnings (+)</th>
-                  <th className="py-2 px-2.5 text-right">Total Expenses (-)</th>
-                  <th className="py-2 px-2.5 text-right">Net Savings</th>
-                  <th className="py-2 px-2.5 text-center">Entries</th>
-                  <th className="py-2 px-2.5 text-center">Action</th>
+                  <th className="py-3 px-3">Month</th>
+                  <th className="py-3 px-3 text-right">Total Sales</th>
+                  <th className="py-3 px-3 text-right">Total Cost</th>
+                  <th className="py-3 px-3 text-right">Total Profit</th>
+                  <th className="py-3 px-3 text-right">Extra Expenses</th>
+                  <th className="py-3 px-3 text-right">Final Net Profit</th>
+                  <th className="py-3 px-3 text-center">Bank Flow (In / Out)</th>
+                  <th className="py-3 px-3 text-center">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
                 {calculations.allMonthsBreakdown.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-4 text-center text-slate-400 text-xs">
-                      No monthly records yet. Everything starts clean at ₹0.00.
+                    <td colSpan={8} className="py-8 text-center text-slate-400 text-xs">
+                      No monthly records entered yet. All metrics start at ₹0.00.
                     </td>
                   </tr>
                 ) : (
@@ -1821,7 +1374,7 @@ export default function App() {
                             : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
                         }`}
                       >
-                        <td className="py-2 px-2.5 whitespace-nowrap">
+                        <td className="py-3 px-3 whitespace-nowrap">
                           <span className="font-extrabold text-slate-900 dark:text-white">
                             {formatMonthYear(m.month)}
                           </span>
@@ -1829,23 +1382,27 @@ export default function App() {
                             <span className="ml-1.5 text-[10px] font-bold text-emerald-600">● Selected</span>
                           )}
                         </td>
-                        <td className="py-2 px-2.5 text-right font-mono text-emerald-600 font-bold">+{formatINR(m.earningsTotal)}</td>
-                        <td className="py-2 px-2.5 text-right font-mono text-rose-600 font-bold">-{formatINR(m.expensesTotal)}</td>
-                        <td className="py-2 px-2.5 text-right font-mono font-black">
-                          <span className={m.netSavings >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600'}>
-                            {formatINR(m.netSavings)}
+                        <td className="py-3 px-3 text-right font-mono text-slate-800 dark:text-slate-200">{formatINR(m.totalSales)}</td>
+                        <td className="py-3 px-3 text-right font-mono text-slate-500">{formatINR(m.totalCost)}</td>
+                        <td className="py-3 px-3 text-right font-mono font-bold text-emerald-600">{formatINR(m.totalProfit)}</td>
+                        <td className="py-3 px-3 text-right font-mono text-amber-600">{formatINR(m.extraExpenses)}</td>
+                        <td className="py-3 px-3 text-right font-mono font-black text-slate-900 dark:text-white">
+                          <span className={m.finalProfit >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600'}>
+                            {formatINR(m.finalProfit)}
                           </span>
                         </td>
-                        <td className="py-2 px-2.5 text-center font-mono text-[11px] text-slate-500">
-                          {m.earnCount} / {m.expCount}
+                        <td className="py-3 px-3 text-center font-mono text-[11px] whitespace-nowrap">
+                          <span className="text-emerald-600">+{formatINR(m.bank.moneyReceived, { decimals: 0 })}</span>
+                          <span className="text-slate-400"> / </span>
+                          <span className="text-rose-600">-{formatINR(m.bank.moneySpent, { decimals: 0 })}</span>
                         </td>
-                        <td className="py-2 px-2.5 text-center whitespace-nowrap">
+                        <td className="py-3 px-3 text-center whitespace-nowrap">
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
                               setSelectedMonth(m.month);
                             }}
-                            className="px-2 py-0.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold cursor-pointer"
+                            className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold"
                           >
                             View
                           </button>
@@ -1859,9 +1416,345 @@ export default function App() {
           </div>
         </div>
 
+        {/* ========================================================================= */}
+        {/* MAIN ENTRY SECTION: 1. Product Entry & 2. Extra Expenses */}
+        {/* ========================================================================= */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+          {/* ---------------- 1. PRODUCT ENTRY (Left, 7 Cols) ---------------- */}
+          <div className="lg:col-span-7 bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-5">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600">
+                  <ShoppingBag className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+                    Product Entry
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    Formula: (Sell Price − Cost Price) × Quantity
+                  </p>
+                </div>
+              </div>
+              <span className="text-xs font-bold text-slate-400 font-mono">
+                {calculations.filteredProducts.length} Products in View
+              </span>
+            </div>
+
+            {/* Product Entry Form */}
+            <form onSubmit={handleAddProduct} className="space-y-4">
+              {prodError && (
+                <div className="p-3 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold">
+                  {prodError}
+                </div>
+              )}
+
+              {/* Product Name */}
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
+                  Product Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Cotton T-Shirt, Water Bottle, Earbuds..."
+                  value={prodName}
+                  onChange={(e) => setProdName(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                />
+              </div>
+
+              {/* Sell Price, Cost Price & Quantity */}
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
+                    Sell Price (₹) *
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    required
+                    placeholder="0.00"
+                    value={sellPrice}
+                    onChange={(e) => setSellPrice(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono font-bold text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-emerald-500 outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
+                    Cost Price (₹) *
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    required
+                    placeholder="0.00"
+                    value={costPrice}
+                    onChange={(e) => setCostPrice(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono font-bold text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-emerald-500 outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
+                    Quantity *
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0.01"
+                    required
+                    placeholder="1"
+                    value={quantity}
+                    onChange={(e) => setQuantity(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono font-bold text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-emerald-500 outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Entry Date */}
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
+                  Entry Date *
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={prodDate}
+                  onChange={(e) => setProdDate(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                />
+              </div>
+
+              {/* Automatic Total Profit Calculation Box */}
+              <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/40 dark:to-teal-950/40 border border-emerald-200 dark:border-emerald-800/60 flex items-center justify-between">
+                <div>
+                  <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider block">
+                    Formula: (Sell Price − Cost Price) × Quantity
+                  </span>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    ({formatINR(parsedSellPrice)} − {formatINR(parsedCostPrice)}) × {parsedQuantity}
+                  </div>
+                </div>
+                <div className="text-right">
+                  <span className="text-[11px] font-bold text-slate-400 uppercase">Total Profit</span>
+                  <div className={`text-xl font-black font-mono ${liveTotalProfit >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                    {formatINR(liveTotalProfit)}
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={prodLoading}
+                className="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-md shadow-emerald-600/20 active:scale-[0.99] transition-all flex items-center justify-center gap-2"
+              >
+                <PlusCircle className="w-4 h-4" />
+                <span>{prodLoading ? 'Saving to Firebase...' : 'Add Product Entry (Cloud Save)'}</span>
+              </button>
+            </form>
+
+            {/* Product Entries Table */}
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
+              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
+                Products in {formatMonthYear(selectedMonth)}
+              </h3>
+              <div className="overflow-x-auto rounded-2xl border border-slate-200/80 dark:border-slate-800">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-400 uppercase font-bold text-[10px] tracking-wider border-b border-slate-200/80 dark:border-slate-800">
+                    <tr>
+                      <th className="py-2.5 px-3">Date</th>
+                      <th className="py-2.5 px-3">Product</th>
+                      <th className="py-2.5 px-3 text-right">Qty</th>
+                      <th className="py-2.5 px-3 text-right">Cost</th>
+                      <th className="py-2.5 px-3 text-right">Sell</th>
+                      <th className="py-2.5 px-3 text-right">Profit</th>
+                      <th className="py-2.5 px-3 text-center">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
+                    {calculations.filteredProducts.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="py-8 text-center text-slate-400 text-xs">
+                          No products recorded for {formatMonthYear(selectedMonth)}.
+                        </td>
+                      </tr>
+                    ) : (
+                      calculations.filteredProducts.map((p) => (
+                        <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                          <td className="py-2.5 px-3 whitespace-nowrap text-slate-400 text-[11px]">{p.entry_date}</td>
+                          <td className="py-2.5 px-3 font-bold text-slate-800 dark:text-slate-200">{p.product_name}</td>
+                          <td className="py-2.5 px-3 text-right font-mono">{p.quantity}</td>
+                          <td className="py-2.5 px-3 text-right font-mono text-slate-500">{formatINR(p.cost_price)}</td>
+                          <td className="py-2.5 px-3 text-right font-mono text-slate-800 dark:text-slate-200">{formatINR(p.sell_price)}</td>
+                          <td className="py-2.5 px-3 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                            {formatINR(p.total_profit)}
+                          </td>
+                          <td className="py-2.5 px-3 text-center">
+                            <button
+                              onClick={() => setDeleteConfirmItem({
+                                type: 'DELETE_PRODUCT',
+                                id: p.id,
+                                name: p.product_name,
+                                detail: `Quantity: ${p.quantity} • Profit: ${formatINR(p.total_profit)}`
+                              })}
+                              title="Delete Product"
+                              className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          {/* ---------------- 2. EXTRA EXPENSES (Right, 5 Cols) ---------------- */}
+          <div className="lg:col-span-5 bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-5 flex flex-col justify-between">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950 text-amber-600">
+                    <Receipt className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+                      Extra Expenses
+                    </h2>
+                    <p className="text-xs text-slate-400">
+                      Record operational business expenses
+                    </p>
+                  </div>
+                </div>
+                <span className="text-xs font-bold text-amber-600 font-mono">
+                  {formatINR(calculations.activeMetrics.extraExpenses || 0)}
+                </span>
+              </div>
+
+              {/* Extra Expense Form */}
+              <form onSubmit={handleAddExpense} className="space-y-3">
+                {expError && (
+                  <div className="p-2.5 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold">
+                    {expError}
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
+                    Expense Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Packing Box, Delivery, Tea..."
+                    value={expName}
+                    onChange={(e) => setExpName(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm focus:ring-2 focus:ring-amber-500 outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
+                      Amount (₹) *
+                    </label>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0.01"
+                      required
+                      placeholder="0.00"
+                      value={expAmount}
+                      onChange={(e) => setExpAmount(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono font-bold text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-amber-500 outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
+                      Date *
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={expDate}
+                      onChange={(e) => setExpDate(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm focus:ring-2 focus:ring-amber-500 outline-none"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={expLoading}
+                  className="w-full py-2.5 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-sm shadow-md shadow-amber-600/20 active:scale-[0.99] transition-all flex items-center justify-center gap-2"
+                >
+                  <PlusCircle className="w-4 h-4" />
+                  <span>{expLoading ? 'Saving...' : 'Add Extra Expense (Cloud Save)'}</span>
+                </button>
+              </form>
+
+              {/* Extra Expenses List */}
+              <div className="pt-2">
+                <div className="overflow-x-auto rounded-2xl border border-slate-200/80 dark:border-slate-800 max-h-52 overflow-y-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-400 uppercase font-bold text-[10px] tracking-wider border-b border-slate-200/80 dark:border-slate-800 sticky top-0">
+                      <tr>
+                        <th className="py-2 px-3">Date</th>
+                        <th className="py-2 px-3">Expense Name</th>
+                        <th className="py-2 px-3 text-right">Amount</th>
+                        <th className="py-2 px-3 text-center">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
+                      {calculations.filteredExpenses.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className="py-6 text-center text-slate-400 text-xs">
+                            No extra expenses in {formatMonthYear(selectedMonth)}.
+                          </td>
+                        </tr>
+                      ) : (
+                        calculations.filteredExpenses.map((e) => (
+                          <tr key={e.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                            <td className="py-2 px-3 whitespace-nowrap text-slate-400 text-[11px]">{e.expense_date}</td>
+                            <td className="py-2 px-3 font-semibold text-slate-800 dark:text-slate-200">{e.expense_name}</td>
+                            <td className="py-2 px-3 text-right font-mono font-bold text-rose-600">{formatINR(e.amount)}</td>
+                            <td className="py-2 px-3 text-center">
+                              <button
+                                onClick={() => setDeleteConfirmItem({
+                                  type: 'DELETE_EXPENSE',
+                                  id: e.id,
+                                  name: e.expense_name,
+                                  detail: `Amount: ${formatINR(e.amount)} • Date: ${e.expense_date}`
+                                })}
+                                title="Delete Expense"
+                                className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
       </div>
 
-      {/* Delete Confirmation Modal (Direct confirm, NO password required) */}
+      {/* Simple Delete Confirmation Modal (No Password Required) */}
       {deleteConfirmItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
           <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-7 max-w-md w-full border border-slate-200 dark:border-slate-800 shadow-2xl space-y-5 animate-in fade-in zoom-in-95">
@@ -1897,7 +1790,7 @@ export default function App() {
                 </span>
               )}
               <span className="text-rose-600 dark:text-rose-400 font-semibold block text-[11px] pt-1">
-                ⚠️ This item will be permanently removed from your personal diary.
+                ⚠️ This item will be permanently removed from your database.
               </span>
             </div>
 
@@ -2044,10 +1937,10 @@ export default function App() {
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-900 dark:text-white text-base">
-                    Download Personal Report
+                    Download Financial PDF
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Full Statement &amp; Daily Ledger
+                    Full Details Statement &amp; Audit Report
                   </p>
                 </div>
               </div>
@@ -2062,7 +1955,7 @@ export default function App() {
             <div className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">
-                  Select Period / Month
+                  Select Month / Period
                 </label>
                 <select
                   value={pdfSelectedMonth}
@@ -2077,19 +1970,21 @@ export default function App() {
                   ))}
                 </select>
                 <span className="text-[11px] text-slate-400 block mt-1">
-                  Choose a specific month or download lifetime complete records.
+                  Choose a specific month or download lifetime complete business records.
                 </span>
               </div>
 
+              {/* Report Preview Highlights */}
               <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 text-xs space-y-1.5 text-slate-600 dark:text-slate-300">
                 <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
                   <span>Full details included in the PDF:</span>
                 </div>
                 <ul className="list-disc pl-5 space-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                  <li>Total Earnings, Expenses, Net Savings, &amp; Savings Rate</li>
-                  <li>Earnings Ledger: Date, Received From, Category, Note, &amp; Amount</li>
-                  <li>Expenses Ledger: Date, Spent On, Category, Note, &amp; Amount</li>
+                  <li>Total Sales, Cost, Gross Profit, Expenses, &amp; Net Profit</li>
+                  <li>Main Bank balance &amp; profit flow</li>
+                  <li>Full itemized table of product sales with quantities &amp; prices</li>
+                  <li>Full itemized table of extra expenses with receipt dates</li>
                 </ul>
               </div>
 
