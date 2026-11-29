@@ -28,7 +28,10 @@ import {
   Tag,
   DollarSign,
   Sparkles,
-  PieChart
+  PieChart,
+  ChevronDown,
+  ChevronUp,
+  Minus
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
@@ -140,6 +143,9 @@ export default function App() {
 
   // Notifications
   const [message, setMessage] = useState('');
+
+  // Toggle Forms to reduce scrolling
+  const [showForms, setShowForms] = useState(false);
 
   // Delete Confirmation Modal (Direct confirm, NO password required)
   const [deleteConfirmItem, setDeleteConfirmItem] = useState(null); // { type, id, name, detail }
@@ -918,31 +924,31 @@ export default function App() {
   // MAIN DASHBOARD (AUTHENTICATED)
   // =========================================================================
   return (
-    <div className="min-h-screen bg-slate-100/70 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans p-3 sm:p-6 lg:p-8 transition-colors">
-      <div className="max-w-6xl mx-auto space-y-6">
+    <div className="min-h-screen bg-slate-100/70 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans p-2.5 sm:p-4 lg:p-5 transition-colors">
+      <div className="max-w-6xl mx-auto space-y-3 sm:space-y-4">
 
         {/* Top Header Bar */}
-        <header className="bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-6 shadow-sm border border-slate-200/80 dark:border-slate-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center font-black text-2xl shadow-md shadow-emerald-600/20">
+        <header className="bg-white dark:bg-slate-900 rounded-2xl p-3 sm:p-4 shadow-sm border border-slate-200/80 dark:border-slate-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-black text-xl shadow-md shadow-emerald-600/20 shrink-0">
               ₹
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+                <h1 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight">
                   Personal Calculation &amp; Ledger
                 </h1>
-                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${
                   firebaseConnected 
                     ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' 
                     : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 animate-pulse'
                 }`}>
-                  <Cloud className="w-3 h-3" />
-                  {firebaseConnected ? 'Cloud Live' : 'Connecting...'}
+                  <Cloud className="w-2.5 h-2.5" />
+                  {firebaseConnected ? 'Live' : 'Connecting...'}
                 </span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Daily Income &amp; Expense Personal Finance Ledger • <strong className="font-mono text-slate-700 dark:text-slate-300">dizo-calculation</strong>
+              <p className="text-[11px] text-slate-400">
+                Daily Income &amp; Expense Ledger • <strong className="font-mono text-slate-600 dark:text-slate-300">dizo-calculation</strong>
               </p>
             </div>
           </div>
@@ -954,11 +960,11 @@ export default function App() {
                 setPdfSelectedMonth(selectedMonth || 'all');
                 setIsPdfModalOpen(true);
               }}
-              className="px-3.5 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 text-xs font-bold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+              className="px-2.5 py-1.5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 text-xs font-bold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
               title="Download Personal Financial PDF Report"
             >
-              <FileText className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-              <span>Download PDF</span>
+              <FileText className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+              <span>PDF</span>
             </button>
 
             {/* Change Password */}
@@ -971,30 +977,30 @@ export default function App() {
                 setNewPassInput('');
                 setConfirmPassInput('');
               }}
-              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-400 flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-400 flex items-center gap-1.5 transition-colors cursor-pointer"
               title="Change Password"
             >
-              <Key className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <Key className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               <span>Password</span>
             </button>
 
             {/* Lock Dashboard */}
             <button
               onClick={handleLogout}
-              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 flex items-center gap-1.5 transition-colors cursor-pointer"
               title="Lock Dashboard"
             >
-              <LogOut className="w-4 h-4 text-rose-500" />
+              <LogOut className="w-3.5 h-3.5 text-rose-500" />
               <span>Lock</span>
             </button>
 
             {/* Dark Mode */}
             <button
               onClick={() => setDarkMode(!darkMode)}
-              className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              className="p-1.5 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               title="Toggle Light / Dark mode"
             >
-              {darkMode ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5 text-slate-600" />}
+              {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-600" />}
             </button>
           </div>
         </header>
@@ -1008,23 +1014,19 @@ export default function App() {
         )}
 
         {/* MONTH & PERIOD SELECTOR TOOLBAR */}
-        <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600">
-              <Calendar className="w-5 h-5" />
+        <div className="bg-white dark:bg-slate-900 px-3.5 py-2 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="p-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600">
+              <Calendar className="w-4 h-4" />
             </div>
-            <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block">
-                Current Timeframe
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Timeframe:</span>
+              <span className="text-sm font-extrabold text-slate-900 dark:text-white">
+                {formatMonthYear(selectedMonth)}
               </span>
-              <div className="flex items-center gap-2 mt-0.5">
-                <span className="text-base font-extrabold text-slate-900 dark:text-white">
-                  {formatMonthYear(selectedMonth)}
-                </span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                  {selectedMonth !== 'all' ? 'Active Filter' : 'Lifetime Total'}
-                </span>
-              </div>
+              <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                {selectedMonth !== 'all' ? 'Active' : 'Lifetime'}
+              </span>
             </div>
           </div>
 
@@ -1032,7 +1034,7 @@ export default function App() {
             <select
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(e.target.value)}
-              className="w-full sm:w-auto px-4 py-2.5 rounded-2xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs sm:text-sm font-bold focus:ring-2 focus:ring-emerald-500 outline-none cursor-pointer"
+              className="w-full sm:w-auto px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs font-bold focus:ring-2 focus:ring-emerald-500 outline-none cursor-pointer"
             >
               <option value="all">🌟 All Months (Lifetime Total)</option>
               {calculations.availableMonths.map((mStr) => (
@@ -1045,124 +1047,141 @@ export default function App() {
             {selectedMonth !== currentMonthStr && (
               <button
                 onClick={() => setSelectedMonth(currentMonthStr)}
-                className="px-3.5 py-2.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer"
+                className="px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 text-xs font-bold transition-colors whitespace-nowrap cursor-pointer"
               >
-                Current Month
+                Current
               </button>
             )}
           </div>
         </div>
 
         {/* 1. TOP SUMMARY CARDS (EARNINGS, EXPENSES, NET SAVINGS) */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
           {/* Total Earnings */}
-          <div className="p-5 rounded-3xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 space-y-2">
+          <div className="p-3 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 space-y-1">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-extrabold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider block">
+              <span className="text-[10px] font-extrabold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider block">
                 Total Earnings
               </span>
-              <div className="p-1.5 rounded-xl bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300">
-                <ArrowUpRight className="w-4 h-4" />
+              <div className="p-1 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300">
+                <ArrowUpRight className="w-3.5 h-3.5" />
               </div>
             </div>
-            <div className="text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
+            <div className="text-lg sm:text-xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
               +{formatINR(calculations.totalPeriodEarnings)}
             </div>
-            <span className="text-[11px] text-emerald-700/80 dark:text-emerald-400/80 block">
-              {calculations.filteredEarnings.length} earning entries
+            <span className="text-[10px] text-emerald-700/80 dark:text-emerald-400/80 block">
+              {calculations.filteredEarnings.length} entries
             </span>
           </div>
 
           {/* Total Expenses */}
-          <div className="p-5 rounded-3xl bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/60 space-y-2">
+          <div className="p-3 rounded-2xl bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/60 space-y-1">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-extrabold text-rose-800 dark:text-rose-300 uppercase tracking-wider block">
+              <span className="text-[10px] font-extrabold text-rose-800 dark:text-rose-300 uppercase tracking-wider block">
                 Total Expenses
               </span>
-              <div className="p-1.5 rounded-xl bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300">
-                <ArrowDownRight className="w-4 h-4" />
+              <div className="p-1 rounded-lg bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300">
+                <ArrowDownRight className="w-3.5 h-3.5" />
               </div>
             </div>
-            <div className="text-xl sm:text-2xl font-black text-rose-600 dark:text-rose-400 font-mono">
+            <div className="text-lg sm:text-xl font-black text-rose-600 dark:text-rose-400 font-mono">
               -{formatINR(calculations.totalPeriodExpenses)}
             </div>
-            <span className="text-[11px] text-rose-700/80 dark:text-rose-400/80 block">
-              {calculations.filteredExpenses.length} expense entries
+            <span className="text-[10px] text-rose-700/80 dark:text-rose-400/80 block">
+              {calculations.filteredExpenses.length} entries
             </span>
           </div>
 
           {/* Net Savings / In-Hand Balance */}
-          <div className={`p-5 rounded-3xl border shadow-sm space-y-2 ${
+          <div className={`p-3 rounded-2xl border shadow-sm space-y-1 ${
             calculations.netPeriodSavings >= 0 
               ? 'bg-gradient-to-br from-emerald-600 to-teal-700 text-white border-emerald-600' 
               : 'bg-gradient-to-br from-rose-600 to-red-700 text-white border-rose-600'
           }`}>
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-black uppercase tracking-wider text-emerald-100 block">
-                Net Balance / Savings
+              <span className="text-[10px] font-black uppercase tracking-wider text-emerald-100 block">
+                Net Balance
               </span>
-              <Wallet className="w-4 h-4 text-emerald-100" />
+              <Wallet className="w-3.5 h-3.5 text-emerald-100" />
             </div>
-            <div className="text-xl sm:text-2xl font-black font-mono">
+            <div className="text-lg sm:text-xl font-black font-mono">
               {formatINR(calculations.netPeriodSavings)}
             </div>
-            <span className="text-[11px] text-emerald-100/90 block">
+            <span className="text-[10px] text-emerald-100/90 block">
               Earnings − Expenses
             </span>
           </div>
 
           {/* Savings Rate & Active Days */}
-          <div className="p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 space-y-2">
+          <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 space-y-1">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                Savings Ratio &amp; Days
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                Ratio &amp; Days
               </span>
-              <PieChart className="w-4 h-4 text-indigo-500" />
+              <PieChart className="w-3.5 h-3.5 text-indigo-500" />
             </div>
-            <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white font-mono">
+            <div className="text-lg sm:text-xl font-black text-slate-900 dark:text-white font-mono">
               {calculations.periodSavingsRate}
             </div>
-            <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
-              {calculations.activeDatesCount} active transaction days
+            <span className="text-[10px] text-slate-500 dark:text-slate-400 block">
+              {calculations.activeDatesCount} active days
             </span>
           </div>
         </div>
 
-        {/* 2. TWO INPUT FORMS: 🟢 ADD EARNING & 🔴 ADD EXPENSE */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* 2. TRANSACTION ENTRY: TOGGLEABLE & COMPACT */}
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-2.5 sm:p-3 shadow-sm flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+              Record New Income or Expense:
+            </span>
+          </div>
+          <button
+            onClick={() => setShowForms(!showForms)}
+            className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm shadow-emerald-600/20"
+          >
+            <PlusCircle className="w-3.5 h-3.5" />
+            <span>{showForms ? 'Hide Entry Forms' : '+ Add Earning / - Add Expense'}</span>
+            {showForms ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+          </button>
+        </div>
+
+        {showForms && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 animate-fadeIn">
 
           {/* LEFT: 🟢 Add Daily Earning */}
-          <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-600">
-                  <ArrowUpRight className="w-5 h-5" />
+          <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
+              <div className="flex items-center gap-2">
+                <div className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-emerald-600">
+                  <ArrowUpRight className="w-4 h-4" />
                 </div>
                 <div>
-                  <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+                  <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
                     Add Earning
                   </h2>
-                  <p className="text-xs text-slate-400">
-                    Who paid you &amp; how much (Record income received)
+                  <p className="text-[11px] text-slate-400">
+                    Who paid you &amp; amount
                   </p>
                 </div>
               </div>
-              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
                 + Income
               </span>
             </div>
 
-            <form onSubmit={handleAddEarning} className="space-y-3.5">
+            <form onSubmit={handleAddEarning} className="space-y-2.5">
               {earnError && (
-                <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-bold">
+                <div className="p-2 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-bold">
                   {earnError}
                 </div>
               )}
 
               {/* Amount & Date */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
                     Amount (₹) *
                   </label>
                   <input
@@ -1173,12 +1192,12 @@ export default function App() {
                     placeholder="0.00"
                     value={earnAmount}
                     onChange={(e) => setEarnAmount(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-mono text-base font-bold focus:ring-2 focus:ring-emerald-500 outline-none"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-mono text-sm font-bold focus:ring-2 focus:ring-emerald-500 outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
                     Date *
                   </label>
                   <input
@@ -1186,36 +1205,36 @@ export default function App() {
                     required
                     value={earnDate}
                     onChange={(e) => setEarnDate(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
                   />
                 </div>
               </div>
 
               {/* Received From (Source / Client / Person) */}
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
                   Received From (Source / Client) *
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Rahul, Client XYZ, Salary, Project, Mayank..."
+                  placeholder="e.g. Rahul, Client XYZ, Salary, Project..."
                   value={earnSource}
                   onChange={(e) => setEarnSource(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-semibold focus:ring-2 focus:ring-emerald-500 outline-none"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-semibold focus:ring-2 focus:ring-emerald-500 outline-none"
                 />
               </div>
 
               {/* Category & Note */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
                     Category
                   </label>
                   <select
                     value={earnCategory}
                     onChange={(e) => setEarnCategory(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-semibold focus:ring-2 focus:ring-emerald-500 outline-none cursor-pointer"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-semibold focus:ring-2 focus:ring-emerald-500 outline-none cursor-pointer"
                   >
                     <option value="Client">Client</option>
                     <option value="Salary">Salary</option>
@@ -1228,15 +1247,15 @@ export default function App() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
-                    Note / Description (Optional)
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
+                    Note (Optional)
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Logo design, advance..."
+                    placeholder="e.g. Advance, final..."
                     value={earnNote}
                     onChange={(e) => setEarnNote(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
                   />
                 </div>
               </div>
@@ -1244,46 +1263,46 @@ export default function App() {
               <button
                 type="submit"
                 disabled={earnLoading}
-                className="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-md shadow-emerald-600/20 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm shadow-emerald-600/20 active:scale-[0.99] transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
-                <PlusCircle className="w-4 h-4" />
-                <span>{earnLoading ? 'Saving Earning...' : '+ Save Earning'}</span>
+                <PlusCircle className="w-3.5 h-3.5" />
+                <span>{earnLoading ? 'Saving...' : '+ Save Earning'}</span>
               </button>
             </form>
           </div>
 
           {/* RIGHT: 🔴 Add Daily Expense */}
-          <div className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950 text-rose-600">
-                  <ArrowDownRight className="w-5 h-5" />
+          <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
+              <div className="flex items-center gap-2">
+                <div className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950 text-rose-600">
+                  <ArrowDownRight className="w-4 h-4" />
                 </div>
                 <div>
-                  <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+                  <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
                     Add Expense
                   </h2>
-                  <p className="text-xs text-slate-400">
-                    Where was it spent &amp; purpose (Record money spent)
+                  <p className="text-[11px] text-slate-400">
+                    Where spent &amp; amount
                   </p>
                 </div>
               </div>
-              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">
                 - Expense
               </span>
             </div>
 
-            <form onSubmit={handleAddExpense} className="space-y-3.5">
+            <form onSubmit={handleAddExpense} className="space-y-2.5">
               {expError && (
-                <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-bold">
+                <div className="p-2 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-bold">
                   {expError}
                 </div>
               )}
 
               {/* Amount & Date */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
                     Amount (₹) *
                   </label>
                   <input
@@ -1294,12 +1313,12 @@ export default function App() {
                     placeholder="0.00"
                     value={expAmount}
                     onChange={(e) => setExpAmount(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-mono text-base font-bold focus:ring-2 focus:ring-rose-500 outline-none"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-mono text-sm font-bold focus:ring-2 focus:ring-rose-500 outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
                     Date *
                   </label>
                   <input
@@ -1307,36 +1326,36 @@ export default function App() {
                     required
                     value={expDate}
                     onChange={(e) => setExpDate(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-rose-500 outline-none"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs focus:ring-2 focus:ring-rose-500 outline-none"
                   />
                 </div>
               </div>
 
               {/* Spent On (Purpose / Item Name) */}
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
                   Spent On (Purpose / Item) *
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Room Rent, Petrol, Groceries, Dinner, Mobile Recharge..."
+                  placeholder="e.g. Room Rent, Petrol, Food, Recharge..."
                   value={expSpentOn}
                   onChange={(e) => setExpSpentOn(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-semibold focus:ring-2 focus:ring-rose-500 outline-none"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-semibold focus:ring-2 focus:ring-rose-500 outline-none"
                 />
               </div>
 
               {/* Category & Note */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
                     Category
                   </label>
                   <select
                     value={expCategory}
                     onChange={(e) => setExpCategory(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-semibold focus:ring-2 focus:ring-rose-500 outline-none cursor-pointer"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs font-semibold focus:ring-2 focus:ring-rose-500 outline-none cursor-pointer"
                   >
                     <option value="Food">Food &amp; Groceries</option>
                     <option value="Rent">Rent</option>
@@ -1350,15 +1369,15 @@ export default function App() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
-                    Note / Description (Optional)
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">
+                    Note (Optional)
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. With friends, monthly..."
+                    placeholder="e.g. Monthly, travel..."
                     value={expNote}
                     onChange={(e) => setExpNote(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs focus:ring-2 focus:ring-rose-500 outline-none"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs focus:ring-2 focus:ring-rose-500 outline-none"
                   />
                 </div>
               </div>
@@ -1366,59 +1385,60 @@ export default function App() {
               <button
                 type="submit"
                 disabled={expLoading}
-                className="w-full py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-sm shadow-md shadow-rose-600/20 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="w-full py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm shadow-rose-600/20 active:scale-[0.99] transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
-                <PlusCircle className="w-4 h-4" />
-                <span>{expLoading ? 'Saving Expense...' : '- Save Expense'}</span>
+                <PlusCircle className="w-3.5 h-3.5" />
+                <span>{expLoading ? 'Saving...' : '- Save Expense'}</span>
               </button>
             </form>
           </div>
 
-        </div>
+          </div>
+        )}
 
         {/* 3. TAB CONTROLLER: DAY-WISE BREAKDOWN vs DETAILED LISTS */}
-        <div className="flex items-center gap-2 border-b border-slate-200/80 dark:border-slate-800 pb-2">
+        <div className="flex items-center gap-2 border-b border-slate-200/80 dark:border-slate-800 pb-1.5">
           <button
             onClick={() => setActiveTab('daily')}
-            className={`px-4 py-2 rounded-2xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer flex items-center gap-2 ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'daily'
                 ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
                 : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
-            <Calendar className="w-4 h-4" />
+            <Calendar className="w-3.5 h-3.5" />
             <span>📅 Day-Wise Breakdown</span>
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-200/50 dark:bg-slate-800">
+            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-200/50 dark:bg-slate-800">
               {calculations.dailyLedger.length} Days
             </span>
           </button>
 
           <button
             onClick={() => setActiveTab('earnings')}
-            className={`px-4 py-2 rounded-2xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer flex items-center gap-2 ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'earnings'
                 ? 'bg-emerald-600 text-white shadow-sm'
                 : 'text-slate-500 hover:text-emerald-600'
             }`}
           >
-            <ArrowUpRight className="w-4 h-4" />
+            <ArrowUpRight className="w-3.5 h-3.5" />
             <span>All Earnings</span>
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
               {calculations.filteredEarnings.length}
             </span>
           </button>
 
           <button
             onClick={() => setActiveTab('expenses')}
-            className={`px-4 py-2 rounded-2xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer flex items-center gap-2 ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'expenses'
                 ? 'bg-rose-600 text-white shadow-sm'
                 : 'text-slate-500 hover:text-rose-600'
             }`}
           >
-            <ArrowDownRight className="w-4 h-4" />
+            <ArrowDownRight className="w-3.5 h-3.5" />
             <span>All Expenses</span>
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">
+            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300">
               {calculations.filteredExpenses.length}
             </span>
           </button>
@@ -1426,116 +1446,107 @@ export default function App() {
 
         {/* 4. MAIN CONTENT VIEW BASED ON ACTIVE TAB */}
         {activeTab === 'daily' && (
-          <div className="space-y-4">
+          <div className="space-y-2 sm:space-y-2.5">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
                   Day-Wise Ledger Breakdown
                 </h3>
-                <p className="text-xs text-slate-400">
-                  Every day's individual earnings and spending breakdown
+                <p className="text-[11px] text-slate-400">
+                  Daily individual earnings and spending breakdown
                 </p>
               </div>
+              <span className="text-xs font-bold text-slate-400 font-mono">
+                {calculations.dailyLedger.length} active days
+              </span>
             </div>
 
             {calculations.dailyLedger.length === 0 ? (
-              <div className="bg-white dark:bg-slate-900 rounded-3xl p-10 text-center border border-slate-200/80 dark:border-slate-800 space-y-2">
-                <Calendar className="w-10 h-10 text-slate-300 dark:text-slate-700 mx-auto" />
-                <h4 className="text-base font-bold text-slate-700 dark:text-slate-300">No records found for this period</h4>
-                <p className="text-xs text-slate-400 max-w-sm mx-auto">
+              <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 text-center border border-slate-200/80 dark:border-slate-800 space-y-1.5">
+                <Calendar className="w-8 h-8 text-slate-300 dark:text-slate-700 mx-auto" />
+                <h4 className="text-sm font-bold text-slate-700 dark:text-slate-300">No records found for this period</h4>
+                <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
                   Add your daily earnings and expenses above to see the day-wise breakdown.
                 </p>
               </div>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-2 sm:space-y-2.5">
                 {calculations.dailyLedger.map((day) => (
                   <div 
                     key={day.date}
-                    className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 shadow-sm space-y-4"
+                    className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-2.5 sm:p-3 shadow-sm space-y-2"
                   >
-                    {/* Day Header with Totals */}
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-3 h-3 rounded-full bg-indigo-500"></div>
-                        <div>
-                          <h4 className="text-base font-black text-slate-900 dark:text-white">
-                            {formatDayDate(day.date)}
-                          </h4>
-                          <span className="text-[11px] text-slate-400 font-mono">{day.date}</span>
-                        </div>
+                    {/* Day Header with Inline Totals */}
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-100 dark:border-slate-800 pb-1.5">
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-indigo-500 shrink-0"></span>
+                        <h4 className="text-xs sm:text-sm font-black text-slate-900 dark:text-white">
+                          {formatDayDate(day.date)}
+                        </h4>
+                        <span className="text-[10px] text-slate-400 font-mono bg-slate-100 dark:bg-slate-800 px-1.5 py-0.2 rounded">
+                          {day.date}
+                        </span>
                       </div>
 
-                      {/* Day Stats Pills */}
-                      <div className="flex items-center gap-3 self-end sm:self-center flex-wrap">
+                      {/* Day Stats Compact Badges */}
+                      <div className="flex items-center gap-1.5">
                         {/* Day Earned */}
-                        <div className="px-3 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/60 dark:border-emerald-900/60 text-right">
-                          <span className="text-[9px] font-bold text-emerald-800 dark:text-emerald-300 uppercase block">Earned</span>
-                          <span className="text-xs sm:text-sm font-black font-mono text-emerald-600 dark:text-emerald-400">
-                            +{formatINR(day.dayEarnTotal)}
-                          </span>
-                        </div>
+                        <span className="px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/60 dark:border-emerald-900/60 text-[11px] font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                          +{formatINR(day.dayEarnTotal)}
+                        </span>
 
                         {/* Day Spent */}
-                        <div className="px-3 py-1 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200/60 dark:border-rose-900/60 text-right">
-                          <span className="text-[9px] font-bold text-rose-800 dark:text-rose-300 uppercase block">Spent</span>
-                          <span className="text-xs sm:text-sm font-black font-mono text-rose-600 dark:text-rose-400">
-                            -{formatINR(day.dayExpTotal)}
-                          </span>
-                        </div>
+                        <span className="px-2 py-0.5 rounded-lg bg-rose-50 dark:bg-rose-950/60 border border-rose-200/60 dark:border-rose-900/60 text-[11px] font-bold font-mono text-rose-600 dark:text-rose-400">
+                          -{formatINR(day.dayExpTotal)}
+                        </span>
 
-                        {/* Day Net Balance */}
-                        <div className={`px-3 py-1 rounded-xl border text-right ${
+                        {/* Day Net */}
+                        <span className={`px-2 py-0.5 rounded-lg text-[11px] font-black font-mono ${
                           day.dayNet >= 0 
-                            ? 'bg-emerald-600 text-white border-emerald-600' 
-                            : 'bg-rose-600 text-white border-rose-600'
+                            ? 'bg-emerald-600 text-white' 
+                            : 'bg-rose-600 text-white'
                         }`}>
-                          <span className="text-[9px] font-bold uppercase block text-white/90">Day Net</span>
-                          <span className="text-xs sm:text-sm font-black font-mono">
-                            {formatINR(day.dayNet)}
-                          </span>
-                        </div>
+                          Net: {formatINR(day.dayNet)}
+                        </span>
                       </div>
                     </div>
 
-                    {/* Day Content: Left = Earnings (Kisse Hui) | Right = Expenses (Kahan Kharcha Hua) */}
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-1">
+                    {/* Day Content: Left = Earnings | Right = Expenses */}
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 pt-0.5">
 
                       {/* Earnings on this day */}
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between text-xs font-bold text-emerald-700 dark:text-emerald-400">
-                          <span>🟢 Earnings (Received From)</span>
-                          <span className="text-[10px] font-mono">{day.earnings.length} Items</span>
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between text-[11px] font-bold text-emerald-700 dark:text-emerald-400 px-0.5">
+                          <span>🟢 Earnings ({day.earnings.length})</span>
                         </div>
 
                         {day.earnings.length === 0 ? (
-                          <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/40 text-[11px] text-slate-400 text-center">
-                            No earnings logged on this date
+                          <div className="py-1 px-2 rounded-lg bg-slate-50 dark:bg-slate-800/40 text-[10px] text-slate-400 italic">
+                            No earnings on this date
                           </div>
                         ) : (
-                          <div className="space-y-1.5">
+                          <div className="space-y-1">
                             {day.earnings.map((e) => (
                               <div 
                                 key={e.id}
-                                className="p-3 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/30 flex items-center justify-between gap-2"
+                                className="py-1 px-2.5 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/30 flex items-center justify-between gap-2 text-xs"
                               >
-                                <div className="space-y-0.5">
-                                  <div className="flex items-center gap-2">
-                                    <span className="font-extrabold text-slate-900 dark:text-slate-100 text-xs">
-                                      {e.source}
-                                    </span>
-                                    <span className="text-[10px] font-bold px-2 py-0.2 rounded-md bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300">
-                                      {e.category}
-                                    </span>
-                                  </div>
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span className="font-extrabold text-slate-900 dark:text-slate-100 truncate">
+                                    {e.source}
+                                  </span>
+                                  <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 shrink-0">
+                                    {e.category}
+                                  </span>
                                   {e.note && (
-                                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                                      {e.note}
-                                    </p>
+                                    <span className="text-[10px] text-slate-400 truncate hidden sm:inline max-w-[130px]">
+                                      • {e.note}
+                                    </span>
                                   )}
                                 </div>
 
-                                <div className="flex items-center gap-2">
-                                  <span className="font-black font-mono text-emerald-600 dark:text-emerald-400 text-sm whitespace-nowrap">
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <span className="font-black font-mono text-emerald-600 dark:text-emerald-400 text-xs">
                                     +{formatINR(e.amount)}
                                   </span>
                                   <button
@@ -1546,9 +1557,9 @@ export default function App() {
                                       detail: `Amount: +${formatINR(e.amount)} • Date: ${e.date}`
                                     })}
                                     title="Delete Earning"
-                                    className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                                    className="p-0.5 rounded text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                                   >
-                                    <Trash2 className="w-3.5 h-3.5" />
+                                    <Trash2 className="w-3 h-3" />
                                   </button>
                                 </div>
                               </div>
@@ -1558,41 +1569,38 @@ export default function App() {
                       </div>
 
                       {/* Expenses on this day */}
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between text-xs font-bold text-rose-700 dark:text-rose-400">
-                          <span>🔴 Expenses (Spent On)</span>
-                          <span className="text-[10px] font-mono">{day.expenses.length} Items</span>
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between text-[11px] font-bold text-rose-700 dark:text-rose-400 px-0.5">
+                          <span>🔴 Expenses ({day.expenses.length})</span>
                         </div>
 
                         {day.expenses.length === 0 ? (
-                          <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/40 text-[11px] text-slate-400 text-center">
-                            No expenses recorded on this date
+                          <div className="py-1 px-2 rounded-lg bg-slate-50 dark:bg-slate-800/40 text-[10px] text-slate-400 italic">
+                            No expenses on this date
                           </div>
                         ) : (
-                          <div className="space-y-1.5">
+                          <div className="space-y-1">
                             {day.expenses.map((x) => (
                               <div 
                                 key={x.id}
-                                className="p-3 rounded-2xl bg-rose-50/50 dark:bg-rose-950/20 border border-rose-100 dark:border-rose-900/30 flex items-center justify-between gap-2"
+                                className="py-1 px-2.5 rounded-xl bg-rose-50/50 dark:bg-rose-950/20 border border-rose-100 dark:border-rose-900/30 flex items-center justify-between gap-2 text-xs"
                               >
-                                <div className="space-y-0.5">
-                                  <div className="flex items-center gap-2">
-                                    <span className="font-extrabold text-slate-900 dark:text-slate-100 text-xs">
-                                      {x.spent_on}
-                                    </span>
-                                    <span className="text-[10px] font-bold px-2 py-0.2 rounded-md bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-300">
-                                      {x.category}
-                                    </span>
-                                  </div>
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span className="font-extrabold text-slate-900 dark:text-slate-100 truncate">
+                                    {x.spent_on}
+                                  </span>
+                                  <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-300 shrink-0">
+                                    {x.category}
+                                  </span>
                                   {x.note && (
-                                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                                      {x.note}
-                                    </p>
+                                    <span className="text-[10px] text-slate-400 truncate hidden sm:inline max-w-[130px]">
+                                      • {x.note}
+                                    </span>
                                   )}
                                 </div>
 
-                                <div className="flex items-center gap-2">
-                                  <span className="font-black font-mono text-rose-600 dark:text-rose-400 text-sm whitespace-nowrap">
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <span className="font-black font-mono text-rose-600 dark:text-rose-400 text-xs">
                                     -{formatINR(x.amount)}
                                   </span>
                                   <button
@@ -1603,9 +1611,9 @@ export default function App() {
                                       detail: `Amount: -${formatINR(x.amount)} • Date: ${x.date}`
                                     })}
                                     title="Delete Expense"
-                                    className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                                    className="p-0.5 rounded text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                                   >
-                                    <Trash2 className="w-3.5 h-3.5" />
+                                    <Trash2 className="w-3 h-3" />
                                   </button>
                                 </div>
                               </div>
@@ -1624,55 +1632,55 @@ export default function App() {
 
         {/* VIEW TAB: ALL EARNINGS LIST */}
         {activeTab === 'earnings' && (
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
               <div>
-                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
                   Earnings Records
                 </h3>
-                <p className="text-xs text-slate-400">
+                <p className="text-[11px] text-slate-400">
                   Full itemized list of all income for {formatMonthYear(selectedMonth)}
                 </p>
               </div>
-              <span className="text-sm font-black font-mono text-emerald-600">
+              <span className="text-xs font-black font-mono text-emerald-600">
                 Total: +{formatINR(calculations.totalPeriodEarnings)}
               </span>
             </div>
 
-            <div className="overflow-x-auto rounded-2xl border border-slate-200/80 dark:border-slate-800">
+            <div className="overflow-x-auto rounded-xl border border-slate-200/80 dark:border-slate-800">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-400 uppercase font-bold text-[10px] tracking-wider border-b border-slate-200/80 dark:border-slate-800">
                   <tr>
-                    <th className="py-3 px-3">Date</th>
-                    <th className="py-3 px-3">Received From (Source)</th>
-                    <th className="py-3 px-3">Category</th>
-                    <th className="py-3 px-3">Note / Details</th>
-                    <th className="py-3 px-3 text-right">Amount</th>
-                    <th className="py-3 px-3 text-center">Action</th>
+                    <th className="py-2 px-2.5">Date</th>
+                    <th className="py-2 px-2.5">Received From (Source)</th>
+                    <th className="py-2 px-2.5">Category</th>
+                    <th className="py-2 px-2.5">Note / Details</th>
+                    <th className="py-2 px-2.5 text-right">Amount</th>
+                    <th className="py-2 px-2.5 text-center">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
                   {calculations.filteredEarnings.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-8 text-center text-slate-400 text-xs">
+                      <td colSpan={6} className="py-6 text-center text-slate-400 text-xs">
                         No earnings recorded for this timeframe.
                       </td>
                     </tr>
                   ) : (
                     calculations.filteredEarnings.map((e) => (
                       <tr key={e.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                        <td className="py-3 px-3 whitespace-nowrap text-slate-400 font-mono text-[11px]">{e.date}</td>
-                        <td className="py-3 px-3 font-bold text-slate-900 dark:text-white">{e.source}</td>
-                        <td className="py-3 px-3">
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                        <td className="py-2 px-2.5 whitespace-nowrap text-slate-400 font-mono text-[11px]">{e.date}</td>
+                        <td className="py-2 px-2.5 font-bold text-slate-900 dark:text-white">{e.source}</td>
+                        <td className="py-2 px-2.5">
+                          <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
                             {e.category}
                           </span>
                         </td>
-                        <td className="py-3 px-3 text-slate-500 dark:text-slate-400">{e.note || '-'}</td>
-                        <td className="py-3 px-3 text-right font-mono font-black text-emerald-600 dark:text-emerald-400">
+                        <td className="py-2 px-2.5 text-slate-500 dark:text-slate-400 text-[11px]">{e.note || '-'}</td>
+                        <td className="py-2 px-2.5 text-right font-mono font-black text-emerald-600 dark:text-emerald-400">
                           +{formatINR(e.amount)}
                         </td>
-                        <td className="py-3 px-3 text-center">
+                        <td className="py-2 px-2.5 text-center">
                           <button
                             onClick={() => setDeleteConfirmItem({
                               type: 'DELETE_EARNING',
@@ -1680,7 +1688,7 @@ export default function App() {
                               name: `Earning from ${e.source}`,
                               detail: `Amount: +${formatINR(e.amount)} • Date: ${e.date}`
                             })}
-                            className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                            className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                             title="Delete"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1697,55 +1705,55 @@ export default function App() {
 
         {/* VIEW TAB: ALL EXPENSES LIST */}
         {activeTab === 'expenses' && (
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
               <div>
-                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
                   Expenses Records
                 </h3>
-                <p className="text-xs text-slate-400">
+                <p className="text-[11px] text-slate-400">
                   Full itemized list of all spending for {formatMonthYear(selectedMonth)}
                 </p>
               </div>
-              <span className="text-sm font-black font-mono text-rose-600">
+              <span className="text-xs font-black font-mono text-rose-600">
                 Total: -{formatINR(calculations.totalPeriodExpenses)}
               </span>
             </div>
 
-            <div className="overflow-x-auto rounded-2xl border border-slate-200/80 dark:border-slate-800">
+            <div className="overflow-x-auto rounded-xl border border-slate-200/80 dark:border-slate-800">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-400 uppercase font-bold text-[10px] tracking-wider border-b border-slate-200/80 dark:border-slate-800">
                   <tr>
-                    <th className="py-3 px-3">Date</th>
-                    <th className="py-3 px-3">Spent On (Purpose)</th>
-                    <th className="py-3 px-3">Category</th>
-                    <th className="py-3 px-3">Note / Details</th>
-                    <th className="py-3 px-3 text-right">Amount</th>
-                    <th className="py-3 px-3 text-center">Action</th>
+                    <th className="py-2 px-2.5">Date</th>
+                    <th className="py-2 px-2.5">Spent On (Purpose)</th>
+                    <th className="py-2 px-2.5">Category</th>
+                    <th className="py-2 px-2.5">Note / Details</th>
+                    <th className="py-2 px-2.5 text-right">Amount</th>
+                    <th className="py-2 px-2.5 text-center">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
                   {calculations.filteredExpenses.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-8 text-center text-slate-400 text-xs">
+                      <td colSpan={6} className="py-6 text-center text-slate-400 text-xs">
                         No expenses recorded for this timeframe.
                       </td>
                     </tr>
                   ) : (
                     calculations.filteredExpenses.map((x) => (
                       <tr key={x.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                        <td className="py-3 px-3 whitespace-nowrap text-slate-400 font-mono text-[11px]">{x.date}</td>
-                        <td className="py-3 px-3 font-bold text-slate-900 dark:text-white">{x.spent_on}</td>
-                        <td className="py-3 px-3">
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+                        <td className="py-2 px-2.5 whitespace-nowrap text-slate-400 font-mono text-[11px]">{x.date}</td>
+                        <td className="py-2 px-2.5 font-bold text-slate-900 dark:text-white">{x.spent_on}</td>
+                        <td className="py-2 px-2.5">
+                          <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
                             {x.category}
                           </span>
                         </td>
-                        <td className="py-3 px-3 text-slate-500 dark:text-slate-400">{x.note || '-'}</td>
-                        <td className="py-3 px-3 text-right font-mono font-black text-rose-600 dark:text-rose-400">
+                        <td className="py-2 px-2.5 text-slate-500 dark:text-slate-400 text-[11px]">{x.note || '-'}</td>
+                        <td className="py-2 px-2.5 text-right font-mono font-black text-rose-600 dark:text-rose-400">
                           -{formatINR(x.amount)}
                         </td>
-                        <td className="py-3 px-3 text-center">
+                        <td className="py-2 px-2.5 text-center">
                           <button
                             onClick={() => setDeleteConfirmItem({
                               type: 'DELETE_EXPENSE',
@@ -1753,7 +1761,7 @@ export default function App() {
                               name: `Expense on ${x.spent_on}`,
                               detail: `Amount: -${formatINR(x.amount)} • Date: ${x.date}`
                             })}
-                            className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                            className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                             title="Delete"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1769,34 +1777,34 @@ export default function App() {
         )}
 
         {/* 5. MONTHLY FINANCIAL AUDIT TABLE */}
-        <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
                 Monthly Performance History
               </h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-[11px] text-slate-400">
                 Click any month to inspect its day-wise entries
               </p>
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-2xl border border-slate-200/80 dark:border-slate-800">
+          <div className="overflow-x-auto rounded-xl border border-slate-200/80 dark:border-slate-800">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-400 uppercase font-bold text-[10px] tracking-wider border-b border-slate-200/80 dark:border-slate-800">
                 <tr>
-                  <th className="py-3 px-3">Month</th>
-                  <th className="py-3 px-3 text-right">Total Earnings (+)</th>
-                  <th className="py-3 px-3 text-right">Total Expenses (-)</th>
-                  <th className="py-3 px-3 text-right">Net Savings</th>
-                  <th className="py-3 px-3 text-center">Entries (Earn / Exp)</th>
-                  <th className="py-3 px-3 text-center">Action</th>
+                  <th className="py-2 px-2.5">Month</th>
+                  <th className="py-2 px-2.5 text-right">Total Earnings (+)</th>
+                  <th className="py-2 px-2.5 text-right">Total Expenses (-)</th>
+                  <th className="py-2 px-2.5 text-right">Net Savings</th>
+                  <th className="py-2 px-2.5 text-center">Entries</th>
+                  <th className="py-2 px-2.5 text-center">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
                 {calculations.allMonthsBreakdown.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center text-slate-400 text-xs">
+                    <td colSpan={6} className="py-4 text-center text-slate-400 text-xs">
                       No monthly records yet. Everything starts clean at ₹0.00.
                     </td>
                   </tr>
@@ -1813,7 +1821,7 @@ export default function App() {
                             : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
                         }`}
                       >
-                        <td className="py-3 px-3 whitespace-nowrap">
+                        <td className="py-2 px-2.5 whitespace-nowrap">
                           <span className="font-extrabold text-slate-900 dark:text-white">
                             {formatMonthYear(m.month)}
                           </span>
@@ -1821,23 +1829,23 @@ export default function App() {
                             <span className="ml-1.5 text-[10px] font-bold text-emerald-600">● Selected</span>
                           )}
                         </td>
-                        <td className="py-3 px-3 text-right font-mono text-emerald-600 font-bold">+{formatINR(m.earningsTotal)}</td>
-                        <td className="py-3 px-3 text-right font-mono text-rose-600 font-bold">-{formatINR(m.expensesTotal)}</td>
-                        <td className="py-3 px-3 text-right font-mono font-black">
+                        <td className="py-2 px-2.5 text-right font-mono text-emerald-600 font-bold">+{formatINR(m.earningsTotal)}</td>
+                        <td className="py-2 px-2.5 text-right font-mono text-rose-600 font-bold">-{formatINR(m.expensesTotal)}</td>
+                        <td className="py-2 px-2.5 text-right font-mono font-black">
                           <span className={m.netSavings >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600'}>
                             {formatINR(m.netSavings)}
                           </span>
                         </td>
-                        <td className="py-3 px-3 text-center font-mono text-[11px] text-slate-500">
+                        <td className="py-2 px-2.5 text-center font-mono text-[11px] text-slate-500">
                           {m.earnCount} / {m.expCount}
                         </td>
-                        <td className="py-3 px-3 text-center whitespace-nowrap">
+                        <td className="py-2 px-2.5 text-center whitespace-nowrap">
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
                               setSelectedMonth(m.month);
                             }}
-                            className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer"
+                            className="px-2 py-0.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold cursor-pointer"
                           >
                             View
                           </button>
