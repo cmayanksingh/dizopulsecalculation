@@ -141,7 +141,7 @@ router.get('/simple/summary', (req, res) => {
       totalQuantitySold: lifetimeTotals.totalQuantitySold,
       totalEntries: lifetimeTotals.totalEntries,
       bank: {
-        name: 'Total Bank',
+        name: 'Main Bank',
         moneyIn: totalBankLifetimeIn,
         moneyOut: totalBankLifetimeOut,
         balance: totalBankLifetimeBalance
@@ -200,7 +200,7 @@ router.post('/simple/products', (req, res) => {
     const totalSales = Number((sPrice * qty).toFixed(2));
     const totalCost = Number((cPrice * qty).toFixed(2));
     const totalProfit = Number(((sPrice - cPrice) * qty).toFixed(2));
-    const selectedBank = 'Total Bank';
+    const selectedBank = 'Main Bank';
     const dateStr = entry_date || new Date().toISOString().split('T')[0];
 
     const stmt = db.prepare(`
@@ -238,7 +238,7 @@ router.put('/simple/products/:id', (req, res) => {
     const totalSales = Number((sPrice * qty).toFixed(2));
     const totalCost = Number((cPrice * qty).toFixed(2));
     const totalProfit = Number(((sPrice - cPrice) * qty).toFixed(2));
-    const selectedBank = 'Total Bank';
+    const selectedBank = 'Main Bank';
 
     db.prepare(`
       UPDATE product_entries SET
@@ -303,7 +303,7 @@ router.post('/simple/expenses', (req, res) => {
       return res.status(400).json({ error: 'Amount must be greater than 0' });
     }
 
-    const selectedBank = 'Total Bank';
+    const selectedBank = 'Main Bank';
     const dateStr = expense_date || new Date().toISOString().split('T')[0];
 
     const stmt = db.prepare(`
@@ -323,7 +323,7 @@ router.put('/simple/expenses/:id', (req, res) => {
   try {
     const { expense_name, amount, bank, expense_date } = req.body;
     const amt = num(amount, 0);
-    const selectedBank = 'Total Bank';
+    const selectedBank = 'Main Bank';
 
     db.prepare(`
       UPDATE extra_expenses SET

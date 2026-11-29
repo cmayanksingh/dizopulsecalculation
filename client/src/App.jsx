@@ -104,7 +104,7 @@ export default function App() {
   const [sellPrice, setSellPrice] = useState('');
   const [costPrice, setCostPrice] = useState('');
   const [quantity, setQuantity] = useState('1');
-  const [prodBank, setProdBank] = useState('Total Bank');
+  const [prodBank, setProdBank] = useState('Main Bank');
   const [prodDate, setProdDate] = useState(new Date().toISOString().split('T')[0]);
   const [prodLoading, setProdLoading] = useState(false);
   const [prodError, setProdError] = useState('');
@@ -112,7 +112,7 @@ export default function App() {
   // Form: Extra Expenses
   const [expName, setExpName] = useState('');
   const [expAmount, setExpAmount] = useState('');
-  const [expBank, setExpBank] = useState('Total Bank');
+  const [expBank, setExpBank] = useState('Main Bank');
   const [expDate, setExpDate] = useState(new Date().toISOString().split('T')[0]);
   const [expLoading, setExpLoading] = useState(false);
   const [expError, setExpError] = useState('');
@@ -120,19 +120,9 @@ export default function App() {
   // Notifications
   const [message, setMessage] = useState('');
 
-  // Security Password Protection for Delete actions (Delete Product / Delete Expense)
-  const [securityAction, setSecurityAction] = useState(null); // { type: 'DELETE_PRODUCT' | 'DELETE_EXPENSE', id?: string, title: string, subtitle: string }
-  const [securityPasswordInput, setSecurityPasswordInput] = useState('');
-  const [securityError, setSecurityError] = useState('');
-  const [showSecurityPassword, setShowSecurityPassword] = useState(false);
-  const [securityLoading, setSecurityLoading] = useState(false);
-
-  const requestSecurityConfirm = (type, id = null, title = '', subtitle = '') => {
-    setSecurityAction({ type, id, title, subtitle });
-    setSecurityPasswordInput('');
-    setSecurityError('');
-    setShowSecurityPassword(false);
-  };
+  // Confirmation for Delete actions (Delete Product / Delete Expense) - Direct Confirm, No Password
+  const [deleteConfirmItem, setDeleteConfirmItem] = useState(null); // { type: 'DELETE_PRODUCT' | 'DELETE_EXPENSE', id: string, name: string, detail?: string }
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
   // Download PDF Modal State
   const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
@@ -500,49 +490,28 @@ export default function App() {
     }
   };
 
-  // Confirm Security Action with Login Password (Required for Reset or Delete)
-  const handleConfirmSecurityAction = async (e) => {
-    if (e) e.preventDefault();
-    setSecurityError('');
-
-    const inputPass = String(securityPasswordInput || '').trim();
-    const storedPass = String(masterPassword || '1234').trim();
-
-    if (!inputPass) {
-      setSecurityError('Please enter your login password to confirm');
-      return;
-    }
-
-    if (inputPass !== storedPass) {
-      setSecurityError('Incorrect password! Action not authorized.');
-      return;
-    }
+  // Confirm Delete Action (Direct Confirmation, No Password Required)
+  const handleConfirmDelete = async () => {
+    if (!deleteConfirmItem || !deleteConfirmItem.id) return;
 
     try {
-      setSecurityLoading(true);
+      setDeleteLoading(true);
 
-      if (securityAction.type === 'DELETE_PRODUCT') {
-        if (securityAction.id) {
-          await deleteDoc(doc(db, 'products', securityAction.id));
-          setMessage('Product entry deleted successfully.');
-          setTimeout(() => setMessage(''), 3000);
-        }
-      } else if (securityAction.type === 'DELETE_EXPENSE') {
-        if (securityAction.id) {
-          await deleteDoc(doc(db, 'expenses', securityAction.id));
-          setMessage('Expense entry deleted successfully.');
-          setTimeout(() => setMessage(''), 3000);
-        }
+      if (deleteConfirmItem.type === 'DELETE_PRODUCT') {
+        await deleteDoc(doc(db, 'products', deleteConfirmItem.id));
+        setMessage(`Product "${deleteConfirmItem.name}" deleted successfully.`);
+      } else if (deleteConfirmItem.type === 'DELETE_EXPENSE') {
+        await deleteDoc(doc(db, 'expenses', deleteConfirmItem.id));
+        setMessage(`Expense "${deleteConfirmItem.name}" deleted successfully.`);
       }
 
-      setSecurityAction(null);
-      setSecurityPasswordInput('');
-      setSecurityError('');
+      setDeleteConfirmItem(null);
+      setTimeout(() => setMessage(''), 3000);
     } catch (err) {
-      console.error('Security action error:', err);
-      setSecurityError(err.message || 'Action failed');
+      console.error('Delete action error:', err);
+      alert('Could not delete entry: ' + err.message);
     } finally {
-      setSecurityLoading(false);
+      setDeleteLoading(false);
     }
   };
 
@@ -632,7 +601,7 @@ export default function App() {
       doc.text('2. Bank Account & Cash Statement (Profit In vs Expense Out)', 14, nextY);
 
       const bankTableData = [
-        ['Total Bank Account', formatPDFINR(bProfit), formatPDFINR(bSpent), formatPDFINR(bNet), formatPDFINR(calculations.totalBankBalance)]
+        ['Main Bank Account', formatPDFINR(bProfit), formatPDFINR(bSpent), formatPDFINR(bNet), formatPDFINR(calculations.totalBankBalance)]
       ];
 
       doc.autoTable({
@@ -1283,7 +1252,7 @@ export default function App() {
         </div>
 
         {/* ========================================================================= */}
-        {/* 2. MONTHLY BANK BALANCE (Total Bank Account) */}
+        {/* 2. MONTHLY BANK BALANCE (Main Bank Account) */}
         {/* ========================================================================= */}
         <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-6">
           <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
@@ -1291,16 +1260,16 @@ export default function App() {
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
                 <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
-                  Total Bank Balance & Transactions
+                  Bank Balance &amp; Transactions
                 </h2>
               </div>
               <p className="text-xs text-slate-400 mt-0.5">
-                Total profit received, expenses paid, and live balance for {formatMonthYear(selectedMonth)}
+                Profit received, expenses paid, and current balance for {formatMonthYear(selectedMonth)}
               </p>
             </div>
           </div>
 
-          {/* Unified Total Bank Record */}
+          {/* Unified Main Bank Record */}
           <div className="p-5 sm:p-6 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-3">
               <div className="flex items-center gap-3">
@@ -1310,17 +1279,17 @@ export default function App() {
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="text-lg font-black text-slate-900 dark:text-white">
-                      Total Bank Account
+                      Main Bank Account
                     </h3>
                     <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
-                      Primary Business Account
+                      Active Account
                     </span>
                   </div>
-                  <span className="text-xs text-slate-400">All product profits credited & expenses deducted here</span>
+                  <span className="text-xs text-slate-400">All product profits credited &amp; expenses deducted here</span>
                 </div>
               </div>
               <div className="text-right">
-                <span className="text-[10px] font-bold text-slate-400 uppercase block">Total Bank Current Balance</span>
+                <span className="text-[10px] font-bold text-slate-400 uppercase block">Current Balance</span>
                 <span className="text-xl sm:text-2xl font-black font-mono text-indigo-600 dark:text-indigo-400">
                   {formatINR(calculations.totalBankBalance)}
                 </span>
@@ -1330,7 +1299,7 @@ export default function App() {
             {/* Monthly Flow Stats */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-slate-200/60 dark:border-slate-700/60">
               <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800">
-                <span className="text-[10px] font-bold text-slate-400 uppercase block">Total Profit Received</span>
+                <span className="text-[10px] font-bold text-slate-400 uppercase block">Profit Received</span>
                 <span className="text-base sm:text-lg font-black font-mono text-emerald-600 mt-1 block">
                   +{formatINR(calculations.activeMetrics.bank?.moneyReceived || 0)}
                 </span>
@@ -1338,7 +1307,7 @@ export default function App() {
               </div>
 
               <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800">
-                <span className="text-[10px] font-bold text-slate-400 uppercase block">Total Expenses Paid</span>
+                <span className="text-[10px] font-bold text-slate-400 uppercase block">Expenses Paid</span>
                 <span className="text-base sm:text-lg font-black font-mono text-rose-600 mt-1 block">
                   -{formatINR(calculations.activeMetrics.bank?.moneySpent || 0)}
                 </span>
@@ -1381,7 +1350,7 @@ export default function App() {
                   <th className="py-3 px-3 text-right">Total Profit</th>
                   <th className="py-3 px-3 text-right">Extra Expenses</th>
                   <th className="py-3 px-3 text-right">Final Net Profit</th>
-                  <th className="py-3 px-3 text-center">Total Bank (In / Out)</th>
+                  <th className="py-3 px-3 text-center">Bank Flow (In / Out)</th>
                   <th className="py-3 px-3 text-center">Action</th>
                 </tr>
               </thead>
@@ -1547,30 +1516,18 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Payment Bank & Date Row */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
-                    Deposit Bank
-                  </label>
-                  <div className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-100/70 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 text-sm font-semibold flex items-center gap-2">
-                    <Building2 className="w-4 h-4 text-indigo-500" />
-                    <span>Total Bank</span>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
-                    Entry Date *
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={prodDate}
-                    onChange={(e) => setProdDate(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
-                  />
-                </div>
+              {/* Entry Date */}
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
+                  Entry Date *
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={prodDate}
+                  onChange={(e) => setProdDate(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                />
               </div>
 
               {/* Automatic Total Profit Calculation Box */}
@@ -1612,7 +1569,6 @@ export default function App() {
                     <tr>
                       <th className="py-2.5 px-3">Date</th>
                       <th className="py-2.5 px-3">Product</th>
-                      <th className="py-2.5 px-3">Bank</th>
                       <th className="py-2.5 px-3 text-right">Qty</th>
                       <th className="py-2.5 px-3 text-right">Cost</th>
                       <th className="py-2.5 px-3 text-right">Sell</th>
@@ -1623,7 +1579,7 @@ export default function App() {
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
                     {calculations.filteredProducts.length === 0 ? (
                       <tr>
-                        <td colSpan={8} className="py-8 text-center text-slate-400 text-xs">
+                        <td colSpan={7} className="py-8 text-center text-slate-400 text-xs">
                           No products recorded for {formatMonthYear(selectedMonth)}.
                         </td>
                       </tr>
@@ -1632,11 +1588,6 @@ export default function App() {
                         <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                           <td className="py-2.5 px-3 whitespace-nowrap text-slate-400 text-[11px]">{p.entry_date}</td>
                           <td className="py-2.5 px-3 font-bold text-slate-800 dark:text-slate-200">{p.product_name}</td>
-                          <td className="py-2.5 px-3 whitespace-nowrap">
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                              Total Bank
-                            </span>
-                          </td>
                           <td className="py-2.5 px-3 text-right font-mono">{p.quantity}</td>
                           <td className="py-2.5 px-3 text-right font-mono text-slate-500">{formatINR(p.cost_price)}</td>
                           <td className="py-2.5 px-3 text-right font-mono text-slate-800 dark:text-slate-200">{formatINR(p.sell_price)}</td>
@@ -1645,12 +1596,12 @@ export default function App() {
                           </td>
                           <td className="py-2.5 px-3 text-center">
                             <button
-                              onClick={() => requestSecurityConfirm(
-                                'DELETE_PRODUCT',
-                                p.id,
-                                `Delete Product: ${p.product_name}`,
-                                `Are you sure you want to delete this product sale entry (${p.product_name} • Profit ${formatINR(p.total_profit)})? Enter your login password to authorize deletion.`
-                              )}
+                              onClick={() => setDeleteConfirmItem({
+                                type: 'DELETE_PRODUCT',
+                                id: p.id,
+                                name: p.product_name,
+                                detail: `Quantity: ${p.quantity} • Profit: ${formatINR(p.total_profit)}`
+                              })}
                               title="Delete Product"
                               className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                             >
@@ -1741,16 +1692,6 @@ export default function App() {
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
-                    Paid From Bank
-                  </label>
-                  <div className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-100/70 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 text-sm font-semibold flex items-center gap-2">
-                    <Building2 className="w-4 h-4 text-amber-500" />
-                    <span>Total Bank</span>
-                  </div>
-                </div>
-
                 <button
                   type="submit"
                   disabled={expLoading}
@@ -1769,7 +1710,6 @@ export default function App() {
                       <tr>
                         <th className="py-2 px-3">Date</th>
                         <th className="py-2 px-3">Expense Name</th>
-                        <th className="py-2 px-3">Paid From</th>
                         <th className="py-2 px-3 text-right">Amount</th>
                         <th className="py-2 px-3 text-center">Action</th>
                       </tr>
@@ -1777,7 +1717,7 @@ export default function App() {
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
                       {calculations.filteredExpenses.length === 0 ? (
                         <tr>
-                          <td colSpan={5} className="py-6 text-center text-slate-400 text-xs">
+                          <td colSpan={4} className="py-6 text-center text-slate-400 text-xs">
                             No extra expenses in {formatMonthYear(selectedMonth)}.
                           </td>
                         </tr>
@@ -1786,16 +1726,15 @@ export default function App() {
                           <tr key={e.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                             <td className="py-2 px-3 whitespace-nowrap text-slate-400 text-[11px]">{e.expense_date}</td>
                             <td className="py-2 px-3 font-semibold text-slate-800 dark:text-slate-200">{e.expense_name}</td>
-                            <td className="py-2 px-3 whitespace-nowrap text-[11px] text-slate-500 font-semibold">Total Bank</td>
                             <td className="py-2 px-3 text-right font-mono font-bold text-rose-600">{formatINR(e.amount)}</td>
                             <td className="py-2 px-3 text-center">
                               <button
-                                onClick={() => requestSecurityConfirm(
-                                  'DELETE_EXPENSE',
-                                  e.id,
-                                  `Delete Expense: ${e.expense_name}`,
-                                  `Are you sure you want to delete this expense entry (${e.expense_name} • ${formatINR(e.amount)})? Enter your login password to authorize deletion.`
-                                )}
+                                onClick={() => setDeleteConfirmItem({
+                                  type: 'DELETE_EXPENSE',
+                                  id: e.id,
+                                  name: e.expense_name,
+                                  detail: `Amount: ${formatINR(e.amount)} • Date: ${e.expense_date}`
+                                })}
                                 title="Delete Expense"
                                 className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                               >
@@ -1815,89 +1754,64 @@ export default function App() {
 
       </div>
 
-      {/* Security Password Confirmation Modal (Delete / Reset Protection) */}
-      {securityAction && (
+      {/* Simple Delete Confirmation Modal (No Password Required) */}
+      {deleteConfirmItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
           <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-7 max-w-md w-full border border-slate-200 dark:border-slate-800 shadow-2xl space-y-5 animate-in fade-in zoom-in-95">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center">
-                  <ShieldCheck className="w-5 h-5" />
+                  <Trash2 className="w-5 h-5" />
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-900 dark:text-white text-base">
-                    {securityAction.title}
+                    Confirm Deletion
                   </h3>
-                  <p className="text-xs text-rose-500 font-semibold">
-                    Master Password Required
+                  <p className="text-xs text-slate-400">
+                    Are you sure you want to delete this record?
                   </p>
                 </div>
               </div>
               <button
-                onClick={() => setSecurityAction(null)}
+                onClick={() => setDeleteConfirmItem(null)}
                 className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg p-1 cursor-pointer"
               >
                 ✕
               </button>
             </div>
 
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              {securityAction.subtitle}
-            </p>
-
-            <form onSubmit={handleConfirmSecurityAction} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">
-                  Enter Login Password to Confirm
-                </label>
-                <div className="relative">
-                  <input
-                    type={showSecurityPassword ? 'text' : 'password'}
-                    autoFocus
-                    value={securityPasswordInput}
-                    onChange={(e) => {
-                      setSecurityPasswordInput(e.target.value);
-                      setSecurityError('');
-                    }}
-                    placeholder="Enter your login password..."
-                    className="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 font-mono"
-                    required
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowSecurityPassword(!showSecurityPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 cursor-pointer"
-                    tabIndex={-1}
-                  >
-                    {showSecurityPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-
-              {securityError && (
-                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4 shrink-0" />
-                  <span>{securityError}</span>
-                </div>
+            <div className="p-4 rounded-2xl bg-rose-50/60 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-900/40 text-xs space-y-1.5">
+              <span className="font-extrabold text-slate-900 dark:text-white text-sm block">
+                {deleteConfirmItem.name}
+              </span>
+              {deleteConfirmItem.detail && (
+                <span className="text-slate-500 dark:text-slate-400 block font-mono">
+                  {deleteConfirmItem.detail}
+                </span>
               )}
+              <span className="text-rose-600 dark:text-rose-400 font-semibold block text-[11px] pt-1">
+                ⚠️ This item will be permanently removed from your database.
+              </span>
+            </div>
 
-              <div className="flex gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setSecurityAction(null)}
-                  className="flex-1 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={securityLoading}
-                  className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md shadow-rose-600/20 cursor-pointer disabled:opacity-50"
-                >
-                  {securityLoading ? 'Verifying...' : 'Authorize & Delete'}
-                </button>
-              </div>
-            </form>
+            <div className="flex gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeleteConfirmItem(null)}
+                className="flex-1 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleteLoading}
+                onClick={handleConfirmDelete}
+                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md shadow-rose-600/20 cursor-pointer disabled:opacity-50 transition-colors flex items-center justify-center gap-1.5"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>{deleteLoading ? 'Deleting...' : 'Confirm Delete'}</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -2068,7 +1982,7 @@ export default function App() {
                 </div>
                 <ul className="list-disc pl-5 space-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                   <li>Total Sales, Cost, Gross Profit, Expenses, &amp; Net Profit</li>
-                  <li>Total Bank balance &amp; profit flow</li>
+                  <li>Main Bank balance &amp; profit flow</li>
                   <li>Full itemized table of product sales with quantities &amp; prices</li>
                   <li>Full itemized table of extra expenses with receipt dates</li>
                 </ul>

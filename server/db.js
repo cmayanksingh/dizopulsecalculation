@@ -101,7 +101,7 @@ function initSchema() {
       total_sales REAL NOT NULL,
       total_cost REAL NOT NULL,
       total_profit REAL NOT NULL,
-      bank TEXT NOT NULL DEFAULT 'Total Bank',
+      bank TEXT NOT NULL DEFAULT 'Main Bank',
       entry_date TEXT NOT NULL,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
@@ -110,7 +110,7 @@ function initSchema() {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       expense_name TEXT NOT NULL,
       amount REAL NOT NULL,
-      bank TEXT NOT NULL DEFAULT 'Total Bank',
+      bank TEXT NOT NULL DEFAULT 'Main Bank',
       expense_date TEXT NOT NULL,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
