@@ -36,35 +36,10 @@ router.get('/simple/summary', (req, res) => {
       FROM extra_expenses
     `).get();
 
-    // Lifetime Bank tracking for Vivek Bank (Only profit added to bank)
-    const vivekLifetimeIn = db.prepare(`
-      SELECT COALESCE(SUM(total_profit), 0) AS total
-      FROM product_entries
-      WHERE bank = 'Vivek Bank'
-    `).get().total;
-
-    const vivekLifetimeOut = db.prepare(`
-      SELECT COALESCE(SUM(amount), 0) AS total
-      FROM extra_expenses
-      WHERE bank = 'Vivek Bank'
-    `).get().total;
-
-    const vivekLifetimeBalance = vivekLifetimeIn - vivekLifetimeOut;
-
-    // Lifetime Bank tracking for Mayank Bank (Only profit added to bank)
-    const mayankLifetimeIn = db.prepare(`
-      SELECT COALESCE(SUM(total_profit), 0) AS total
-      FROM product_entries
-      WHERE bank = 'Mayank Bank'
-    `).get().total;
-
-    const mayankLifetimeOut = db.prepare(`
-      SELECT COALESCE(SUM(amount), 0) AS total
-      FROM extra_expenses
-      WHERE bank = 'Mayank Bank'
-    `).get().total;
-
-    const mayankLifetimeBalance = mayankLifetimeIn - mayankLifetimeOut;
+    // Lifetime Bank tracking for Total Bank (Only profit added to bank)
+    const totalBankLifetimeIn = lifetimeTotals.totalProfit;
+    const totalBankLifetimeOut = lifetimeExpenses.extraExpenses;
+    const totalBankLifetimeBalance = totalBankLifetimeIn - totalBankLifetimeOut;
 
     const lifetimeFinalProfit = lifetimeTotals.totalProfit - lifetimeExpenses.extraExpenses;
 
@@ -102,30 +77,6 @@ router.get('/simple/summary', (req, res) => {
         WHERE substr(expense_date, 1, 7) = ?
       `).get(mStr);
 
-      const vIn = db.prepare(`
-        SELECT COALESCE(SUM(total_profit), 0) AS total
-        FROM product_entries
-        WHERE bank = 'Vivek Bank' AND substr(entry_date, 1, 7) = ?
-      `).get(mStr).total;
-
-      const vOut = db.prepare(`
-        SELECT COALESCE(SUM(amount), 0) AS total
-        FROM extra_expenses
-        WHERE bank = 'Vivek Bank' AND substr(expense_date, 1, 7) = ?
-      `).get(mStr).total;
-
-      const mIn = db.prepare(`
-        SELECT COALESCE(SUM(total_profit), 0) AS total
-        FROM product_entries
-        WHERE bank = 'Mayank Bank' AND substr(entry_date, 1, 7) = ?
-      `).get(mStr).total;
-
-      const mOut = db.prepare(`
-        SELECT COALESCE(SUM(amount), 0) AS total
-        FROM extra_expenses
-        WHERE bank = 'Mayank Bank' AND substr(expense_date, 1, 7) = ?
-      `).get(mStr).total;
-
       const fProfit = pRow.profit - eRow.expenses;
 
       return {
@@ -137,15 +88,11 @@ router.get('/simple/summary', (req, res) => {
         finalProfit: fProfit,
         quantitySold: pRow.qty,
         entriesCount: pRow.count,
-        vivek: {
-          moneyReceived: vIn,
-          moneySpent: vOut,
-          monthlyNet: vIn - vOut
-        },
-        mayank: {
-          moneyReceived: mIn,
-          moneySpent: mOut,
-          monthlyNet: mIn - mOut
+        bank: {
+          moneyReceived: pRow.profit,
+          moneySpent: eRow.expenses,
+          monthlyNet: fProfit,
+          currentBalance: totalBankLifetimeBalance
         }
       };
     });
@@ -159,13 +106,9 @@ router.get('/simple/summary', (req, res) => {
       if (match) {
         selectedMonthSummary = {
           ...match,
-          vivek: {
-            ...match.vivek,
-            currentBalance: vivekLifetimeBalance
-          },
-          mayank: {
-            ...match.mayank,
-            currentBalance: mayankLifetimeBalance
+          bank: {
+            ...match.bank,
+            currentBalance: totalBankLifetimeBalance
           }
         };
       } else {
@@ -178,17 +121,11 @@ router.get('/simple/summary', (req, res) => {
           finalProfit: 0,
           quantitySold: 0,
           entriesCount: 0,
-          vivek: {
+          bank: {
             moneyReceived: 0,
             moneySpent: 0,
             monthlyNet: 0,
-            currentBalance: vivekLifetimeBalance
-          },
-          mayank: {
-            moneyReceived: 0,
-            moneySpent: 0,
-            monthlyNet: 0,
-            currentBalance: mayankLifetimeBalance
+            currentBalance: totalBankLifetimeBalance
           }
         };
       }
@@ -203,21 +140,13 @@ router.get('/simple/summary', (req, res) => {
       finalProfit: lifetimeFinalProfit,
       totalQuantitySold: lifetimeTotals.totalQuantitySold,
       totalEntries: lifetimeTotals.totalEntries,
-      banks: {
-        vivek: {
-          name: 'Vivek Bank',
-          moneyIn: vivekLifetimeIn,
-          moneyOut: vivekLifetimeOut,
-          balance: vivekLifetimeBalance
-        },
-        mayank: {
-          name: 'Mayank Bank',
-          moneyIn: mayankLifetimeIn,
-          moneyOut: mayankLifetimeOut,
-          balance: mayankLifetimeBalance
-        },
-        totalCash: vivekLifetimeBalance + mayankLifetimeBalance
+      bank: {
+        name: 'Total Bank',
+        moneyIn: totalBankLifetimeIn,
+        moneyOut: totalBankLifetimeOut,
+        balance: totalBankLifetimeBalance
       },
+      totalCash: totalBankLifetimeBalance,
       // Monthly Specifics
       availableMonths,
       selectedMonth: activeMonth,
@@ -271,7 +200,7 @@ router.post('/simple/products', (req, res) => {
     const totalSales = Number((sPrice * qty).toFixed(2));
     const totalCost = Number((cPrice * qty).toFixed(2));
     const totalProfit = Number(((sPrice - cPrice) * qty).toFixed(2));
-    const selectedBank = bank === 'Mayank Bank' ? 'Mayank Bank' : 'Vivek Bank';
+    const selectedBank = 'Total Bank';
     const dateStr = entry_date || new Date().toISOString().split('T')[0];
 
     const stmt = db.prepare(`
@@ -309,7 +238,7 @@ router.put('/simple/products/:id', (req, res) => {
     const totalSales = Number((sPrice * qty).toFixed(2));
     const totalCost = Number((cPrice * qty).toFixed(2));
     const totalProfit = Number(((sPrice - cPrice) * qty).toFixed(2));
-    const selectedBank = bank === 'Mayank Bank' ? 'Mayank Bank' : 'Vivek Bank';
+    const selectedBank = 'Total Bank';
 
     db.prepare(`
       UPDATE product_entries SET
@@ -374,7 +303,7 @@ router.post('/simple/expenses', (req, res) => {
       return res.status(400).json({ error: 'Amount must be greater than 0' });
     }
 
-    const selectedBank = bank === 'Mayank Bank' ? 'Mayank Bank' : 'Vivek Bank';
+    const selectedBank = 'Total Bank';
     const dateStr = expense_date || new Date().toISOString().split('T')[0];
 
     const stmt = db.prepare(`
@@ -394,7 +323,7 @@ router.put('/simple/expenses/:id', (req, res) => {
   try {
     const { expense_name, amount, bank, expense_date } = req.body;
     const amt = num(amount, 0);
-    const selectedBank = bank === 'Mayank Bank' ? 'Mayank Bank' : 'Vivek Bank';
+    const selectedBank = 'Total Bank';
 
     db.prepare(`
       UPDATE extra_expenses SET

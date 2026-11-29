@@ -104,7 +104,7 @@ export default function App() {
   const [sellPrice, setSellPrice] = useState('');
   const [costPrice, setCostPrice] = useState('');
   const [quantity, setQuantity] = useState('1');
-  const [prodBank, setProdBank] = useState('Vivek Bank');
+  const [prodBank, setProdBank] = useState('Total Bank');
   const [prodDate, setProdDate] = useState(new Date().toISOString().split('T')[0]);
   const [prodLoading, setProdLoading] = useState(false);
   const [prodError, setProdError] = useState('');
@@ -112,7 +112,7 @@ export default function App() {
   // Form: Extra Expenses
   const [expName, setExpName] = useState('');
   const [expAmount, setExpAmount] = useState('');
-  const [expBank, setExpBank] = useState('Vivek Bank');
+  const [expBank, setExpBank] = useState('Total Bank');
   const [expDate, setExpDate] = useState(new Date().toISOString().split('T')[0]);
   const [expLoading, setExpLoading] = useState(false);
   const [expError, setExpError] = useState('');
@@ -279,16 +279,10 @@ export default function App() {
     const extraExpenses = expenses.reduce((acc, e) => acc + (parseFloat(e.amount) || 0), 0);
     const finalProfit = totalProfit - extraExpenses;
 
-    // 2. Lifetime Bank Totals (Only Profit is added to Bank, not total sales)
-    const vivekIn = products.filter(p => p.bank === 'Vivek Bank').reduce((acc, p) => acc + (parseFloat(p.total_profit) || 0), 0);
-    const vivekOut = expenses.filter(e => e.bank === 'Vivek Bank').reduce((acc, e) => acc + (parseFloat(e.amount) || 0), 0);
-    const vivekBalance = vivekIn - vivekOut;
-
-    const mayankIn = products.filter(p => p.bank === 'Mayank Bank').reduce((acc, p) => acc + (parseFloat(p.total_profit) || 0), 0);
-    const mayankOut = expenses.filter(e => e.bank === 'Mayank Bank').reduce((acc, e) => acc + (parseFloat(e.amount) || 0), 0);
-    const mayankBalance = mayankIn - mayankOut;
-
-    const totalCash = vivekBalance + mayankBalance;
+    // 2. Lifetime Total Bank Totals (Total Profit is added to Bank, expenses deducted)
+    const totalBankIn = totalProfit;
+    const totalBankOut = extraExpenses;
+    const totalBankBalance = totalBankIn - totalBankOut;
 
     // 3. Extract all unique active months
     const monthsSet = new Set();
@@ -309,11 +303,8 @@ export default function App() {
       const mFinalProfit = mProfit - mExtraExps;
 
       // Only Profit added to Bank in monthly records
-      const vRec = mProds.filter(p => p.bank === 'Vivek Bank').reduce((acc, p) => acc + (parseFloat(p.total_profit) || 0), 0);
-      const vSp = mExps.filter(e => e.bank === 'Vivek Bank').reduce((acc, e) => acc + (parseFloat(e.amount) || 0), 0);
-
-      const mRec = mProds.filter(p => p.bank === 'Mayank Bank').reduce((acc, p) => acc + (parseFloat(p.total_profit) || 0), 0);
-      const mSp = mExps.filter(e => e.bank === 'Mayank Bank').reduce((acc, e) => acc + (parseFloat(e.amount) || 0), 0);
+      const bRec = mProfit;
+      const bSp = mExtraExps;
 
       return {
         month: mStr,
@@ -322,17 +313,11 @@ export default function App() {
         totalProfit: mProfit,
         extraExpenses: mExtraExps,
         finalProfit: mFinalProfit,
-        vivek: {
-          moneyReceived: vRec,
-          moneySpent: vSp,
-          monthlyNet: vRec - vSp,
-          currentBalance: vivekBalance
-        },
-        mayank: {
-          moneyReceived: mRec,
-          moneySpent: mSp,
-          monthlyNet: mRec - mSp,
-          currentBalance: mayankBalance
+        bank: {
+          moneyReceived: bRec,
+          moneySpent: bSp,
+          monthlyNet: bRec - bSp,
+          currentBalance: totalBankBalance
         }
       };
     });
@@ -351,8 +336,7 @@ export default function App() {
           totalProfit: 0,
           extraExpenses: 0,
           finalProfit: 0,
-          vivek: { moneyReceived: 0, moneySpent: 0, monthlyNet: 0, currentBalance: vivekBalance },
-          mayank: { moneyReceived: 0, moneySpent: 0, monthlyNet: 0, currentBalance: mayankBalance }
+          bank: { moneyReceived: 0, moneySpent: 0, monthlyNet: 0, currentBalance: totalBankBalance }
         };
       }
     } else {
@@ -363,17 +347,11 @@ export default function App() {
         totalProfit,
         extraExpenses,
         finalProfit,
-        vivek: {
-          moneyReceived: vivekIn,
-          moneySpent: vivekOut,
-          monthlyNet: vivekBalance,
-          currentBalance: vivekBalance
-        },
-        mayank: {
-          moneyReceived: mayankIn,
-          moneySpent: mayankOut,
-          monthlyNet: mayankBalance,
-          currentBalance: mayankBalance
+        bank: {
+          moneyReceived: totalBankIn,
+          moneySpent: totalBankOut,
+          monthlyNet: totalBankBalance,
+          currentBalance: totalBankBalance
         }
       };
     }
@@ -393,9 +371,9 @@ export default function App() {
       totalProfit,
       extraExpenses,
       finalProfit,
-      vivekBalance,
-      mayankBalance,
-      totalCash,
+      totalBankIn,
+      totalBankOut,
+      totalBankBalance,
       availableMonths,
       allMonthsBreakdown,
       activeMetrics,
@@ -598,13 +576,9 @@ export default function App() {
       const profitMargin = tSales > 0 ? ((finalProfit / tSales) * 100).toFixed(1) + '%' : '0.0%';
 
       // Bank records (Only profit added to bank, expenses deducted)
-      const vProfit = targetProds.filter(p => p.bank === 'Vivek Bank').reduce((acc, p) => acc + (parseFloat(p.total_profit) || 0), 0);
-      const vSpent = targetExps.filter(e => e.bank === 'Vivek Bank').reduce((acc, e) => acc + (parseFloat(e.amount) || 0), 0);
-      const vNet = vProfit - vSpent;
-
-      const mProfit = targetProds.filter(p => p.bank === 'Mayank Bank').reduce((acc, p) => acc + (parseFloat(p.total_profit) || 0), 0);
-      const mSpent = targetExps.filter(e => e.bank === 'Mayank Bank').reduce((acc, e) => acc + (parseFloat(e.amount) || 0), 0);
-      const mNet = mProfit - mSpent;
+      const bProfit = tProfit;
+      const bSpent = tExpenses;
+      const bNet = bProfit - bSpent;
 
       // 1. Header Banner
       doc.setFillColor(15, 23, 42); // slate-900
@@ -655,21 +629,19 @@ export default function App() {
       doc.setFontSize(12);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(15, 23, 42);
-      doc.text('2. Bank Accounts & Cash Statement (Profit In vs Expense Out)', 14, nextY);
+      doc.text('2. Bank Account & Cash Statement (Profit In vs Expense Out)', 14, nextY);
 
       const bankTableData = [
-        ['Vivek Bank', formatPDFINR(vProfit), formatPDFINR(vSpent), formatPDFINR(vNet), formatPDFINR(calculations.vivekBalance)],
-        ['Mayank Bank', formatPDFINR(mProfit), formatPDFINR(mSpent), formatPDFINR(mNet), formatPDFINR(calculations.mayankBalance)],
-        ['COMBINED TOTAL', formatPDFINR(vProfit + mProfit), formatPDFINR(vSpent + mSpent), formatPDFINR(vNet + mNet), formatPDFINR(calculations.totalCash)]
+        ['Total Bank Account', formatPDFINR(bProfit), formatPDFINR(bSpent), formatPDFINR(bNet), formatPDFINR(calculations.totalBankBalance)]
       ];
 
       doc.autoTable({
         startY: nextY + 4,
-        head: [['Bank Account', 'Profit Received', 'Expenses Paid', 'Period Net', 'Current Balance']],
+        head: [['Bank Account', 'Profit Received', 'Expenses Paid', 'Period Net Flow', 'Current Balance']],
         body: bankTableData,
         theme: 'grid',
         headStyles: { fillColor: [79, 70, 229], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8.5 },
-        styles: { fontSize: 8.5, cellPadding: 2.2 },
+        styles: { fontSize: 8.5, cellPadding: 2.5 },
         columnStyles: {
           0: { fontStyle: 'bold', textColor: [15, 23, 42] },
           1: { fontStyle: 'bold', textColor: [22, 101, 52] }, // green
@@ -694,7 +666,6 @@ export default function App() {
       const prodRows = targetProds.map(p => [
         p.entry_date || '-',
         p.product_name,
-        p.bank || 'Vivek Bank',
         p.quantity,
         formatPDFINR(p.cost_price),
         formatPDFINR(p.sell_price),
@@ -702,13 +673,12 @@ export default function App() {
       ]);
 
       if (prodRows.length === 0) {
-        prodRows.push(['No product sales entries for this period', '-', '-', '-', '-', '-', '-']);
+        prodRows.push(['No product sales entries for this period', '-', '-', '-', '-', '-']);
       } else {
         // Add Subtotal Row
         prodRows.push([
           'TOTALS',
           `${targetProds.length} Items`,
-          '-',
           targetProds.reduce((acc, p) => acc + (parseFloat(p.quantity) || 0), 0),
           formatPDFINR(tCost),
           formatPDFINR(tSales),
@@ -718,15 +688,15 @@ export default function App() {
 
       doc.autoTable({
         startY: nextY + 4,
-        head: [['Date', 'Product Name', 'Bank', 'Qty', 'Cost Price', 'Sell Price', 'Total Profit']],
+        head: [['Date', 'Product Name', 'Qty', 'Cost Price', 'Sell Price', 'Total Profit']],
         body: prodRows,
         theme: 'striped',
         headStyles: { fillColor: [5, 150, 105], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8.5 },
         styles: { fontSize: 8, cellPadding: 2 },
         columnStyles: {
-          0: { cellWidth: 22 },
+          0: { cellWidth: 24 },
           1: { fontStyle: 'bold' },
-          6: { fontStyle: 'bold', textColor: [22, 101, 52] }
+          5: { fontStyle: 'bold', textColor: [22, 101, 52] }
         }
       });
 
@@ -745,33 +715,31 @@ export default function App() {
       const expRows = targetExps.map(e => [
         e.expense_date || '-',
         e.expense_name,
-        e.bank || 'Vivek Bank',
         formatPDFINR(e.amount)
       ]);
 
       if (expRows.length === 0) {
-        expRows.push(['No expenses recorded for this period', '-', '-', '-']);
+        expRows.push(['No expenses recorded for this period', '-', '-']);
       } else {
         // Add Total Row
         expRows.push([
           'TOTALS',
           `${targetExps.length} Expenses`,
-          '-',
           formatPDFINR(tExpenses)
         ]);
       }
 
       doc.autoTable({
         startY: nextY + 4,
-        head: [['Date', 'Expense Name', 'Paid From Bank', 'Amount (INR)']],
+        head: [['Date', 'Expense Name', 'Amount (INR)']],
         body: expRows,
         theme: 'striped',
         headStyles: { fillColor: [225, 29, 72], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8.5 },
         styles: { fontSize: 8, cellPadding: 2 },
         columnStyles: {
-          0: { cellWidth: 25 },
+          0: { cellWidth: 28 },
           1: { fontStyle: 'bold' },
-          3: { fontStyle: 'bold', textColor: [190, 18, 60] }
+          2: { fontStyle: 'bold', textColor: [190, 18, 60] }
         }
       });
 
@@ -1315,7 +1283,7 @@ export default function App() {
         </div>
 
         {/* ========================================================================= */}
-        {/* 2. MONTHLY BANK BALANCE (Vivek Bank & Mayank Bank) */}
+        {/* 2. MONTHLY BANK BALANCE (Total Bank Account) */}
         {/* ========================================================================= */}
         <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-6">
           <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
@@ -1323,113 +1291,66 @@ export default function App() {
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
                 <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
-                  Monthly Bank Balance & Transactions
+                  Total Bank Balance & Transactions
                 </h2>
               </div>
               <p className="text-xs text-slate-400 mt-0.5">
-                Money received, money spent, and current balances for {formatMonthYear(selectedMonth)}
+                Total profit received, expenses paid, and live balance for {formatMonthYear(selectedMonth)}
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Vivek Bank Monthly Record */}
-            <div className="p-5 sm:p-6 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-xl bg-indigo-100 dark:bg-indigo-950 text-indigo-600">
-                    <Building2 className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                      Vivek Bank
-                    </h3>
-                    <span className="text-[11px] text-slate-400">Cloud Synced Account</span>
-                  </div>
+          {/* Unified Total Bank Record */}
+          <div className="p-5 sm:p-6 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-4">
+            <div className="flex items-center justify-between flex-wrap gap-3">
+              <div className="flex items-center gap-3">
+                <div className="p-3 rounded-2xl bg-indigo-100 dark:bg-indigo-950 text-indigo-600 shadow-sm">
+                  <Building2 className="w-6 h-6" />
                 </div>
-                <div className="text-right">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Current Balance</span>
-                  <span className="text-sm sm:text-base font-black font-mono text-indigo-600 dark:text-indigo-400">
-                    {formatINR(calculations.vivekBalance)}
-                  </span>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-lg font-black text-slate-900 dark:text-white">
+                      Total Bank Account
+                    </h3>
+                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
+                      Primary Business Account
+                    </span>
+                  </div>
+                  <span className="text-xs text-slate-400">All product profits credited & expenses deducted here</span>
                 </div>
               </div>
-
-              {/* Monthly Flow Stats */}
-              <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-200/60 dark:border-slate-700/60">
-                <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Profit Received</span>
-                  <span className="text-xs sm:text-sm font-black font-mono text-emerald-600 mt-1 block">
-                    +{formatINR(calculations.activeMetrics.vivek?.moneyReceived || 0)}
-                  </span>
-                  <span className="text-[10px] text-slate-400 block mt-0.5">Product profit added</span>
-                </div>
-
-                <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Money Spent</span>
-                  <span className="text-xs sm:text-sm font-black font-mono text-rose-600 mt-1 block">
-                    -{formatINR(calculations.activeMetrics.vivek?.moneySpent || 0)}
-                  </span>
-                  <span className="text-[10px] text-slate-400 block mt-0.5">Expenses paid</span>
-                </div>
-
-                <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Monthly Net</span>
-                  <span className={`text-xs sm:text-sm font-black font-mono mt-1 block ${(calculations.activeMetrics.vivek?.monthlyNet || 0) >= 0 ? 'text-indigo-600 dark:text-indigo-400' : 'text-rose-600'}`}>
-                    {formatINR(calculations.activeMetrics.vivek?.monthlyNet || 0)}
-                  </span>
-                  <span className="text-[10px] text-slate-400 block mt-0.5">Received − Spent</span>
-                </div>
+              <div className="text-right">
+                <span className="text-[10px] font-bold text-slate-400 uppercase block">Total Bank Current Balance</span>
+                <span className="text-xl sm:text-2xl font-black font-mono text-indigo-600 dark:text-indigo-400">
+                  {formatINR(calculations.totalBankBalance)}
+                </span>
               </div>
             </div>
 
-            {/* Mayank Bank Monthly Record */}
-            <div className="p-5 sm:p-6 rounded-3xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-xl bg-blue-100 dark:bg-blue-950 text-blue-600">
-                    <Building2 className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                      Mayank Bank
-                    </h3>
-                    <span className="text-[11px] text-slate-400">Cloud Synced Account</span>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Current Balance</span>
-                  <span className="text-sm sm:text-base font-black font-mono text-blue-600 dark:text-blue-400">
-                    {formatINR(calculations.mayankBalance)}
-                  </span>
-                </div>
+            {/* Monthly Flow Stats */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-slate-200/60 dark:border-slate-700/60">
+              <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800">
+                <span className="text-[10px] font-bold text-slate-400 uppercase block">Total Profit Received</span>
+                <span className="text-base sm:text-lg font-black font-mono text-emerald-600 mt-1 block">
+                  +{formatINR(calculations.activeMetrics.bank?.moneyReceived || 0)}
+                </span>
+                <span className="text-[10px] text-slate-400 block mt-0.5">Product profit added</span>
               </div>
 
-              {/* Monthly Flow Stats */}
-              <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-200/60 dark:border-slate-700/60">
-                <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Profit Received</span>
-                  <span className="text-xs sm:text-sm font-black font-mono text-emerald-600 mt-1 block">
-                    +{formatINR(calculations.activeMetrics.mayank?.moneyReceived || 0)}
-                  </span>
-                  <span className="text-[10px] text-slate-400 block mt-0.5">Product profit added</span>
-                </div>
+              <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800">
+                <span className="text-[10px] font-bold text-slate-400 uppercase block">Total Expenses Paid</span>
+                <span className="text-base sm:text-lg font-black font-mono text-rose-600 mt-1 block">
+                  -{formatINR(calculations.activeMetrics.bank?.moneySpent || 0)}
+                </span>
+                <span className="text-[10px] text-slate-400 block mt-0.5">Expenses deducted</span>
+              </div>
 
-                <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Money Spent</span>
-                  <span className="text-xs sm:text-sm font-black font-mono text-rose-600 mt-1 block">
-                    -{formatINR(calculations.activeMetrics.mayank?.moneySpent || 0)}
-                  </span>
-                  <span className="text-[10px] text-slate-400 block mt-0.5">Expenses paid</span>
-                </div>
-
-                <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Monthly Net</span>
-                  <span className={`text-xs sm:text-sm font-black font-mono mt-1 block ${(calculations.activeMetrics.mayank?.monthlyNet || 0) >= 0 ? 'text-blue-600 dark:text-blue-400' : 'text-rose-600'}`}>
-                    {formatINR(calculations.activeMetrics.mayank?.monthlyNet || 0)}
-                  </span>
-                  <span className="text-[10px] text-slate-400 block mt-0.5">Received − Spent</span>
-                </div>
+              <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800">
+                <span className="text-[10px] font-bold text-slate-400 uppercase block">Monthly Net Balance Flow</span>
+                <span className={`text-base sm:text-lg font-black font-mono mt-1 block ${(calculations.activeMetrics.bank?.monthlyNet || 0) >= 0 ? 'text-indigo-600 dark:text-indigo-400' : 'text-rose-600'}`}>
+                  {formatINR(calculations.activeMetrics.bank?.monthlyNet || 0)}
+                </span>
+                <span className="text-[10px] text-slate-400 block mt-0.5">Profit Received − Expenses</span>
               </div>
             </div>
           </div>
@@ -1460,15 +1381,14 @@ export default function App() {
                   <th className="py-3 px-3 text-right">Total Profit</th>
                   <th className="py-3 px-3 text-right">Extra Expenses</th>
                   <th className="py-3 px-3 text-right">Final Net Profit</th>
-                  <th className="py-3 px-3 text-center">Vivek (In/Out)</th>
-                  <th className="py-3 px-3 text-center">Mayank (In/Out)</th>
+                  <th className="py-3 px-3 text-center">Total Bank (In / Out)</th>
                   <th className="py-3 px-3 text-center">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
                 {calculations.allMonthsBreakdown.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="py-8 text-center text-slate-400 text-xs">
+                    <td colSpan={8} className="py-8 text-center text-slate-400 text-xs">
                       No monthly records entered yet. All metrics start at ₹0.00.
                     </td>
                   </tr>
@@ -1503,14 +1423,9 @@ export default function App() {
                           </span>
                         </td>
                         <td className="py-3 px-3 text-center font-mono text-[11px] whitespace-nowrap">
-                          <span className="text-emerald-600">+{formatINR(m.vivek.moneyReceived, { decimals: 0 })}</span>
+                          <span className="text-emerald-600">+{formatINR(m.bank.moneyReceived, { decimals: 0 })}</span>
                           <span className="text-slate-400"> / </span>
-                          <span className="text-rose-600">-{formatINR(m.vivek.moneySpent, { decimals: 0 })}</span>
-                        </td>
-                        <td className="py-3 px-3 text-center font-mono text-[11px] whitespace-nowrap">
-                          <span className="text-emerald-600">+{formatINR(m.mayank.moneyReceived, { decimals: 0 })}</span>
-                          <span className="text-slate-400"> / </span>
-                          <span className="text-rose-600">-{formatINR(m.mayank.moneySpent, { decimals: 0 })}</span>
+                          <span className="text-rose-600">-{formatINR(m.bank.moneySpent, { decimals: 0 })}</span>
                         </td>
                         <td className="py-3 px-3 text-center whitespace-nowrap">
                           <button
@@ -1636,16 +1551,12 @@ export default function App() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
-                    Payment Bank *
+                    Deposit Bank
                   </label>
-                  <select
-                    value={prodBank}
-                    onChange={(e) => setProdBank(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm font-semibold focus:ring-2 focus:ring-emerald-500 outline-none"
-                  >
-                    <option value="Vivek Bank">Vivek Bank</option>
-                    <option value="Mayank Bank">Mayank Bank</option>
-                  </select>
+                  <div className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-100/70 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 text-sm font-semibold flex items-center gap-2">
+                    <Building2 className="w-4 h-4 text-indigo-500" />
+                    <span>Total Bank</span>
+                  </div>
                 </div>
 
                 <div>
@@ -1722,10 +1633,8 @@ export default function App() {
                           <td className="py-2.5 px-3 whitespace-nowrap text-slate-400 text-[11px]">{p.entry_date}</td>
                           <td className="py-2.5 px-3 font-bold text-slate-800 dark:text-slate-200">{p.product_name}</td>
                           <td className="py-2.5 px-3 whitespace-nowrap">
-                            <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                              p.bank === 'Vivek Bank' ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300' : 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300'
-                            }`}>
-                              {p.bank}
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                              Total Bank
                             </span>
                           </td>
                           <td className="py-2.5 px-3 text-right font-mono">{p.quantity}</td>
@@ -1834,16 +1743,12 @@ export default function App() {
 
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">
-                    Paid From Bank *
+                    Paid From Bank
                   </label>
-                  <select
-                    value={expBank}
-                    onChange={(e) => setExpBank(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-sm font-semibold focus:ring-2 focus:ring-amber-500 outline-none"
-                  >
-                    <option value="Vivek Bank">Vivek Bank</option>
-                    <option value="Mayank Bank">Mayank Bank</option>
-                  </select>
+                  <div className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-100/70 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 text-sm font-semibold flex items-center gap-2">
+                    <Building2 className="w-4 h-4 text-amber-500" />
+                    <span>Total Bank</span>
+                  </div>
                 </div>
 
                 <button
@@ -1881,7 +1786,7 @@ export default function App() {
                           <tr key={e.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                             <td className="py-2 px-3 whitespace-nowrap text-slate-400 text-[11px]">{e.expense_date}</td>
                             <td className="py-2 px-3 font-semibold text-slate-800 dark:text-slate-200">{e.expense_name}</td>
-                            <td className="py-2 px-3 whitespace-nowrap text-[11px] text-slate-500">{e.bank}</td>
+                            <td className="py-2 px-3 whitespace-nowrap text-[11px] text-slate-500 font-semibold">Total Bank</td>
                             <td className="py-2 px-3 text-right font-mono font-bold text-rose-600">{formatINR(e.amount)}</td>
                             <td className="py-2 px-3 text-center">
                               <button
@@ -2163,9 +2068,9 @@ export default function App() {
                 </div>
                 <ul className="list-disc pl-5 space-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                   <li>Total Sales, Cost, Gross Profit, Expenses, &amp; Net Profit</li>
-                  <li>Vivek Bank &amp; Mayank Bank balances &amp; profit flow</li>
+                  <li>Total Bank balance &amp; profit flow</li>
                   <li>Full itemized table of product sales with quantities &amp; prices</li>
-                  <li>Full itemized table of extra expenses with bank details</li>
+                  <li>Full itemized table of extra expenses with receipt dates</li>
                 </ul>
               </div>
 
