@@ -139,6 +139,9 @@ export default function App() {
   const [pdfSelectedMonth, setPdfSelectedMonth] = useState('all');
   const [pdfGenerating, setPdfGenerating] = useState(false);
 
+  // Active Cloud Session Version for Global Logout
+  const [activeSessionVersion, setActiveSessionVersion] = useState('');
+
   // Authentication & Security (Password Protection)
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
     return sessionStorage.getItem('apex_auth_unlocked') === 'true' || 
@@ -173,15 +176,38 @@ export default function App() {
     localStorage.setItem('apex_dark_mode', darkMode);
   }, [darkMode]);
 
-  // Sync Master Password from Cloud Firestore
+  // Sync Master Password & Global Session Version from Cloud Firestore
   useEffect(() => {
     try {
       const authDocRef = doc(db, 'system', 'auth');
       const unsubscribeAuth = onSnapshot(authDocRef, (snap) => {
-        if (snap.exists() && snap.data()?.password) {
-          const cloudPass = String(snap.data().password);
-          setMasterPassword(cloudPass);
-          localStorage.setItem('apex_master_password', cloudPass);
+        if (snap.exists()) {
+          const data = snap.data();
+          if (data?.password) {
+            const cloudPass = String(data.password);
+            setMasterPassword(cloudPass);
+            localStorage.setItem('apex_master_password', cloudPass);
+          }
+
+          if (data?.sessionVersion) {
+            const cloudSession = String(data.sessionVersion);
+            setActiveSessionVersion(cloudSession);
+
+            const localSession = localStorage.getItem('apex_session_version') || sessionStorage.getItem('apex_session_version');
+
+            // If user had unlocked earlier, but their session version doesn't match the active cloud session:
+            // Immediate real-time force logout across all devices!
+            const isUnlocked = localStorage.getItem('apex_auth_unlocked') === 'true' || sessionStorage.getItem('apex_auth_unlocked') === 'true';
+            if (isUnlocked && (!localSession || String(localSession) !== cloudSession)) {
+              console.warn('Session invalidated by admin, forcing logout on this device.');
+              setIsAuthenticated(false);
+              sessionStorage.removeItem('apex_auth_unlocked');
+              localStorage.removeItem('apex_auth_unlocked');
+              sessionStorage.removeItem('apex_session_version');
+              localStorage.removeItem('apex_session_version');
+              setLoginError('Security Notice: You have been logged out from all devices or password was changed. Please log in with the new password.');
+            }
+          }
         }
       }, (err) => {
         // Silently continue if rules/network not ready
@@ -795,10 +821,13 @@ export default function App() {
 
     if (inputPass === storedPass) {
       setIsAuthenticated(true);
+      const currentVer = String(activeSessionVersion || '1');
       if (rememberMe) {
         localStorage.setItem('apex_auth_unlocked', 'true');
+        localStorage.setItem('apex_session_version', currentVer);
       } else {
         sessionStorage.setItem('apex_auth_unlocked', 'true');
+        sessionStorage.setItem('apex_session_version', currentVer);
       }
       setLoginPasswordInput('');
       setLoginError('');
@@ -813,8 +842,33 @@ export default function App() {
     setIsAuthenticated(false);
     sessionStorage.removeItem('apex_auth_unlocked');
     localStorage.removeItem('apex_auth_unlocked');
+    sessionStorage.removeItem('apex_session_version');
+    localStorage.removeItem('apex_session_version');
     setLoginPasswordInput('');
     setLoginError('');
+  };
+
+  // Force Logout From All Devices Everywhere
+  const handleLogoutAllDevices = async () => {
+    try {
+      const newSessionVer = String(Date.now());
+      await setDoc(doc(db, 'system', 'auth'), {
+        sessionVersion: newSessionVer,
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+
+      // Invalidate current device as well
+      setIsAuthenticated(false);
+      sessionStorage.removeItem('apex_auth_unlocked');
+      localStorage.removeItem('apex_auth_unlocked');
+      sessionStorage.removeItem('apex_session_version');
+      localStorage.removeItem('apex_session_version');
+      setIsChangePasswordOpen(false);
+      setLoginError('Security: Logged out from all devices successfully.');
+    } catch (err) {
+      console.error('Logout all error:', err);
+      alert('Could not logout all devices: ' + err.message);
+    }
   };
 
   const handleChangePassword = async (e) => {
@@ -839,15 +893,26 @@ export default function App() {
     }
 
     try {
-      // 1. Sync to Firebase Cloud doc 'system/auth'
+      const newSessionVer = String(Date.now());
+      // 1. Sync new password and new sessionVersion to Firebase Cloud doc 'system/auth'
       await setDoc(doc(db, 'system', 'auth'), {
         password: newPassInput,
+        sessionVersion: newSessionVer,
         updatedAt: serverTimestamp()
       }, { merge: true });
 
       setMasterPassword(newPassInput);
       localStorage.setItem('apex_master_password', newPassInput);
-      setChangePassSuccess('Password updated successfully on cloud & all devices!');
+
+      // Keep this current device authorized with the new session version
+      setActiveSessionVersion(newSessionVer);
+      if (localStorage.getItem('apex_auth_unlocked') === 'true') {
+        localStorage.setItem('apex_session_version', newSessionVer);
+      } else {
+        sessionStorage.setItem('apex_session_version', newSessionVer);
+      }
+
+      setChangePassSuccess('Password updated! Logged out from all other devices successfully.');
 
       setTimeout(() => {
         setIsChangePasswordOpen(false);
@@ -2024,6 +2089,17 @@ export default function App() {
                   className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-md shadow-emerald-600/20 cursor-pointer"
                 >
                   Save New Password
+                </button>
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={handleLogoutAllDevices}
+                  className="w-full py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900 text-xs font-bold hover:bg-rose-100 dark:hover:bg-rose-900/50 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Log Out From All Devices Everywhere</span>
                 </button>
               </div>
             </form>
