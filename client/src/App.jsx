@@ -230,6 +230,7 @@ export default function App() {
         setFirebaseError('');
       }, (err) => {
         console.error('Firestore Products Error:', err);
+        setFirebaseConnected(false);
         setFirebaseError(err.message);
       });
 
@@ -243,12 +244,15 @@ export default function App() {
         list.sort((a, b) => (b.expense_date || '').localeCompare(a.expense_date || '') || (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
         setExpenses(list);
         setFirebaseConnected(true);
+        setFirebaseError('');
       }, (err) => {
         console.error('Firestore Expenses Error:', err);
+        setFirebaseConnected(false);
         setFirebaseError(err.message);
       });
     } catch (err) {
       console.error('Firebase Setup Error:', err);
+      setFirebaseConnected(false);
       setFirebaseError(err.message);
     }
 
@@ -1018,12 +1022,14 @@ export default function App() {
                 </h1>
                 {/* Firebase Live Cloud Status Pill */}
                 <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
-                  firebaseConnected 
-                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' 
-                    : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 animate-pulse'
+                  firebaseError
+                    ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+                    : firebaseConnected 
+                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' 
+                      : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 animate-pulse'
                 }`}>
                   <Cloud className="w-3 h-3" />
-                  {firebaseConnected ? 'Firebase Cloud Live' : 'Connecting Cloud...'}
+                  {firebaseError ? 'Cloud Access Blocked' : firebaseConnected ? 'Firebase Cloud Live' : 'Connecting Cloud...'}
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -1084,18 +1090,42 @@ export default function App() {
           </div>
         </header>
 
-        {/* Firebase Error Banner if Firestore Database isn't enabled yet */}
+        {/* Firebase Error Banner (Expired Rules vs Database Not Enabled) */}
         {firebaseError && (
           <div className="p-4 rounded-3xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs space-y-2">
             <div className="flex items-center gap-2 font-bold text-sm">
               <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
-              <span>Firebase Action Needed: Enable Firestore Database</span>
+              <span>
+                {firebaseError.toLowerCase().includes('permission')
+                  ? 'Firebase Action Needed: Firestore Test Mode Rules Expired (30 Days Limit)'
+                  : 'Firebase Action Needed: Enable Firestore Database'}
+              </span>
             </div>
-            <p className="leading-relaxed">
-              Agar aapne Firebase Console me abhi tak **Firestore Database** enable nahi kiya hai, toh Firebase Console me jakar:
-              <br />
-              👉 <strong>Databases and storage → Firestore Database → Create database → Start in test mode → Enable</strong> par click kar lijiye.
-            </p>
+            {firebaseError.toLowerCase().includes('permission') ? (
+              <div className="leading-relaxed space-y-1.5">
+                <p>
+                  Firebase ke <strong>Test Mode</strong> rules 30 din me automatically expire ho jaate hain (Error: <code className="font-mono bg-amber-100 dark:bg-amber-900/60 px-1 rounded">{firebaseError}</code>).
+                </p>
+                <p>
+                  Isko permanently fix karne ke liye{' '}
+                  <a
+                    href="https://console.firebase.google.com/project/dizo-calculation/firestore/rules"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline font-bold text-amber-700 dark:text-amber-300 inline-flex items-center gap-1"
+                  >
+                    Firebase Console → Firestore Rules <ExternalLink className="w-3 h-3" />
+                  </a>{' '}
+                  me jakar <code className="font-mono bg-amber-100 dark:bg-amber-900/60 px-1 rounded">allow read, write: if true;</code> (ya new expiry date) set karke <strong>Publish</strong> par click karein.
+                </p>
+              </div>
+            ) : (
+              <p className="leading-relaxed">
+                Agar aapne Firebase Console me abhi tak **Firestore Database** enable nahi kiya hai, toh Firebase Console me jakar:
+                <br />
+                👉 <strong>Databases and storage → Firestore Database → Create database → Start in test mode → Enable</strong> par click kar lijiye.
+              </p>
+            )}
           </div>
         )}
 
